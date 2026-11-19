@@ -92,6 +92,22 @@ public enum HookRestorer {
         return restored
     }
 
+    /// `restoreMissing` in every settings file of the assistant: for Claude
+    /// Code, each configured Claude config folder (the accounts) that exists.
+    @discardableResult
+    public static func restoreMissingInAllFolders(
+        for assistant: CodingAssistant,
+        kanbanHome: String = defaultKanbanHome
+    ) -> [String] {
+        guard assistant == .claude else { return restoreMissing(for: assistant, kanbanHome: kanbanHome) }
+        return ClaudeAccountsSetup.serialized {
+            HookManager.claudeSettingsPaths().flatMap { path in
+                restoreMissing(for: .claude, settingsPath: path, kanbanHome: kanbanHome)
+                    .map { "\($0) (\((path as NSString).deletingLastPathComponent))" }
+            }
+        }
+    }
+
     /// Adds the missing entries to a parsed settings root and returns
     /// their names.
     static func merge(into root: inout [String: Any], for assistant: CodingAssistant, kanbanHome: String) -> [String] {

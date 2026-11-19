@@ -1429,8 +1429,10 @@ struct ContentView: View {
                 if HookManager.refreshHookScript() {
                     KanbanCodeLog.info("hooks", "hook script refreshed to current release")
                 }
-                VaultHook.installWhereHooked()
-                PermissionHook.installWhereHooked()
+                // Claude's hooks in every Claude config folder (accounts),
+                // the vault and permission hooks: the same run as when the
+                // folders change, one at a time.
+                ClaudeAccountsSetup.refresh()
                 systemTray.setup(store: store)
                 await store.loadSettingsAndCache()
                 // Remote cards route their tmux names to their machines before
@@ -3330,7 +3332,7 @@ struct ContentView: View {
     /// assistants whose hooks the user installed.
     nonisolated static func restoreMissingHooks() {
         for assistant in CodingAssistant.allCases where assistant.supportsHooks {
-            let restored = HookRestorer.restoreMissing(for: assistant)
+            let restored = HookRestorer.restoreMissingInAllFolders(for: assistant)
             if !restored.isEmpty {
                 KanbanCodeLog.info("hooks", "restored \(assistant.displayName) hooks missing from its settings: \(restored.joined(separator: ", "))")
             }
