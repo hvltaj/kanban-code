@@ -17,16 +17,24 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
     /// The GitHub login `gh` uses for these projects (`gh auth token
     /// --user`), nil for the active `gh` account.
     public var githubUser: String?
+    /// A shell step run before every local session of this account starts
+    /// or resumes (`source ~/.zshrc.work`): the client's credentials and
+    /// tools for its sessions only. nil runs nothing.
+    public var launchPreamble: String?
 
-    public init(name: String, configDirectory: String, projectPaths: [String] = [], githubUser: String? = nil) {
+    public init(
+        name: String, configDirectory: String, projectPaths: [String] = [], githubUser: String? = nil,
+        launchPreamble: String? = nil
+    ) {
         self.name = name
         self.configDirectory = configDirectory
         self.projectPaths = projectPaths
         self.githubUser = githubUser
+        self.launchPreamble = launchPreamble
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, configDirectory, projectPaths, githubUser
+        case name, configDirectory, projectPaths, githubUser, launchPreamble
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,6 +45,9 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
         let user = (try? c.decodeIfPresent(String.self, forKey: .githubUser))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         githubUser = (user?.isEmpty ?? true) ? nil : user
+        let preamble = (try? c.decodeIfPresent(String.self, forKey: .launchPreamble))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        launchPreamble = (preamble?.isEmpty ?? true) ? nil : preamble
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -45,5 +56,6 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
         try c.encode(configDirectory, forKey: .configDirectory)
         try c.encode(projectPaths, forKey: .projectPaths)
         try c.encodeIfPresent(githubUser, forKey: .githubUser)
+        try c.encodeIfPresent(launchPreamble, forKey: .launchPreamble)
     }
 }

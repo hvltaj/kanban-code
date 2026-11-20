@@ -18,20 +18,25 @@ public struct ClaudeAccountLaunch: Sendable, Equatable {
     /// The session must run without `CLAUDE_CONFIG_DIR`, whatever its shell
     /// or the tmux server carries.
     public var unsetsConfigDirectory: Bool
+    /// The launch command of the account owning `directory`
+    /// (`ClaudeAccount.launchPreamble`), run before the session.
+    public var accountPreamble: String?
 
     public static let shellDecides = ClaudeAccountLaunch(directory: nil, environment: [:], unsetsConfigDirectory: false)
 
-    init(directory: String?, environment: [String: String], unsetsConfigDirectory: Bool) {
+    init(directory: String?, environment: [String: String], unsetsConfigDirectory: Bool, accountPreamble: String? = nil) {
         self.directory = directory
         self.environment = environment
         self.unsetsConfigDirectory = unsetsConfigDirectory
+        self.accountPreamble = accountPreamble
     }
 
     init(directory: String, layout: ClaudeConfigLayout) {
         let environment = layout.launchEnvironment(directory: directory)
         self.init(
             directory: directory, environment: environment,
-            unsetsConfigDirectory: environment.isEmpty && !layout.isStandardOnly)
+            unsetsConfigDirectory: environment.isEmpty && !layout.isStandardOnly,
+            accountPreamble: layout.account(forDirectory: directory)?.launchPreamble)
     }
 
     /// A new session of `assistant` in `projectPath`.
@@ -96,11 +101,20 @@ public struct ClaudeAccountLaunch: Sendable, Equatable {
     /// pane's shell. fish has no `unset`, and its `set -e` would erase a
     /// universal variable for good: only the global one goes (an inherited
     /// or direnv value), a universal one stays and wins.
+    ///
+    /// The account's own launch command follows, so it runs without an
+    /// inherited `CLAUDE_CONFIG_DIR`, and the folder Kanban sets in front of
+    /// the command still wins over one the script sets.
     public func preamble(shell: String?) -> String? {
-        guard unsetsConfigDirectory else { return nil }
-        if let shell, (shell as NSString).lastPathComponent == "fish" {
-            return "begin; set -eg CLAUDE_CONFIG_DIR; true; end"
+        var steps: [String] = []
+        if unsetsConfigDirectory {
+            if let shell, (shell as NSString).lastPathComponent == "fish" {
+                steps.append("begin; set -eg CLAUDE_CONFIG_DIR; true; end")
+            } else {
+                steps.append("unset CLAUDE_CONFIG_DIR")
+            }
         }
-        return "unset CLAUDE_CONFIG_DIR"
+        if let accountPreamble, !accountPreamble.isEmpty { steps.append(accountPreamble) }
+        return steps.isEmpty ? nil : steps.joined(separator: " && ")
     }
 }
