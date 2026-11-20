@@ -151,6 +151,14 @@ public struct ClaudeConfigLayout: Sendable, Equatable {
         return nil
     }
 
+    /// The account whose config folder is `directory`, nil for a folder no
+    /// account names.
+    public func account(forDirectory directory: String) -> ClaudeAccount? {
+        guard let literal = Self.normalize(directory) else { return nil }
+        let resolved = Self.resolve(literal)
+        return accounts.first { $0.configDirectory == literal || Self.resolve($0.configDirectory) == resolved }
+    }
+
     /// The folder a new session started in `path` runs with.
     public func directory(forPath path: String) -> String {
         account(forPath: path)?.configDirectory ?? defaultDirectory

@@ -106,6 +106,11 @@ struct ClaudeAccountsSettingsView: View {
             .font(.caption)
             .foregroundStyle(.tertiary)
         TextField("GitHub login", text: githubBinding(index), prompt: Text("optional, for gh in these projects"))
+        TextField("Launch command", text: launchPreambleBinding(index), prompt: Text("optional, e.g. source ~/.zshrc.work"))
+            .font(.system(.body, design: .monospaced))
+        Text("Runs in the session's shell before Claude starts or resumes, for this account's local cards.")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
         if let installed = hooksInstalled[account.configDirectory] {
             HStack {
                 Label("Hooks", systemImage: installed ? "checkmark.circle.fill" : "xmark.circle")
@@ -169,6 +174,17 @@ struct ClaudeAccountsSettingsView: View {
                     .split(whereSeparator: { $0 == "," || $0 == "\n" })
                     .map { $0.trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty }
+                scheduleSave()
+            }
+        )
+    }
+
+    private func launchPreambleBinding(_ index: Int) -> Binding<String> {
+        Binding(
+            get: { accounts.indices.contains(index) ? (accounts[index].launchPreamble ?? "") : "" },
+            set: { value in
+                guard accounts.indices.contains(index) else { return }
+                accounts[index].launchPreamble = value.isEmpty ? nil : value
                 scheduleSave()
             }
         )

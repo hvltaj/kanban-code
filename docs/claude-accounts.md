@@ -9,6 +9,7 @@ Each account has:
 - **Config folder**: the folder Claude Code runs with as `CLAUDE_CONFIG_DIR`. A full path or one starting with `~/`, not the home folder or above it. Run `CLAUDE_CONFIG_DIR=<folder> claude` once to create it and log in: Kanban only writes hooks and links into, and only scrubs, a folder Claude Code has used (one with `.claude.json`, `settings.json` or `projects/`).
 - **Project folders**: the folders whose new cards start with this account, each with everything under it (worktrees included). The longest match wins; between equal ones, the first account.
 - **GitHub login** (optional): the `gh` account for these projects, see [GitHub](#github).
+- **Launch command** (optional): a shell step run before every local session of this account starts or resumes, e.g. `source ~/.zshrc.work` for the client's Jira or AWS credentials. It runs after `CLAUDE_CONFIG_DIR` is unset for `~/.claude`, and the account's folder is set in front of the `claude` command after it, so a script that sets `CLAUDE_CONFIG_DIR` does not win. Joined with `&&`: a step that fails stops the launch.
 
 `~/.claude` is always included and needs no entry. An account for `~/.claude` only adds project folders.
 
@@ -18,7 +19,7 @@ The settings live in `~/.kanban-code/settings.json` as `claudeAccounts` and `cla
 
 ```json
 "claudeAccounts": [
-  { "name": "Work", "configDirectory": "~/.claude-work", "projectPaths": ["~/work"], "githubUser": "me-at-work" }
+  { "name": "Work", "configDirectory": "~/.claude-work", "projectPaths": ["~/work"], "githubUser": "me-at-work", "launchPreamble": "source ~/.zshrc.work" }
 ]
 ```
 
