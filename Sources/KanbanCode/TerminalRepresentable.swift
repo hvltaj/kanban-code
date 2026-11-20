@@ -623,6 +623,30 @@ final class TerminalCache {
     /// Tracks tmux copy-mode state per session for scroll interception.
     fileprivate var copyModeSessions: Set<String> = []
 
+    /// Whether the program in a session's pane reads the wheel itself (it
+    /// asked for mouse events, or draws a full screen with no tmux history,
+    /// like Claude Code), checked in the background.
+    fileprivate var paneReadsWheel: [String: (value: Bool, checked: ContinuousClock.Instant)] = [:]
+
+    /// tmux's own rule for the wheel (`WheelUpPane`): a pane on the
+    /// alternate screen or asking for mouse events gets the wheel; any other
+    /// goes into copy-mode.
+    nonisolated static func readsWheel(paneFlags: String) -> Bool {
+        let flags = paneFlags.split(separator: " ").map(String.init)
+        return flags.contains("1")
+    }
+
+    fileprivate func refreshPaneReadsWheel(_ session: String) {
+        let tmux = Self.tmuxPath
+        Task.detached {
+            let result = try? await ShellCommand.run(
+                tmux, arguments: ["display-message", "-p", "-t", session, "#{alternate_on} #{mouse_any_flag}"])
+            guard let stdout = result?.stdout else { return }
+            let reads = TerminalCache.readsWheel(paneFlags: stdout.trimmingCharacters(in: .whitespacesAndNewlines))
+            await MainActor.run { TerminalCache.shared.paneReadsWheel[session] = (reads, .now) }
+        }
+    }
+
     /// Cooldown: after exiting copy-mode, ignore scroll events briefly
     /// to prevent residual momentum from re-entering copy-mode.
     fileprivate var copyModeExitTime: [String: ContinuousClock.Instant] = [:]
@@ -709,6 +733,27 @@ final class TerminalCache {
             if RushSessionName.isRush(session) { return event }
 
             let inCopyMode = self?.copyModeSessions.contains(session) ?? false
+
+            // A program that reads the wheel itself (Claude Code's full
+            // screen) gets it, as tmux would give it: copy-mode would only
+            // freeze its screen, with no history to scroll.
+            if !inCopyMode, !AppServices.tmux.isRemote(session) {
+                let known = self?.paneReadsWheel[session]
+                if known.map({ $0.checked.duration(to: .now) > .seconds(2) }) ?? true {
+                    self?.refreshPaneReadsWheel(session)
+                }
+                // Not known yet: drop this tick rather than freeze a full
+                // screen in copy-mode; the check lands within milliseconds.
+                guard let known else { return nil }
+                if known.value {
+                    // Sent to tmux as a mouse wheel report, which hands it to
+                    // the program (its WheelUpPane rule). Mouse reporting stays
+                    // off for clicks, so selecting text still copies to the
+                    // macOS clipboard.
+                    self?.terminals[session]?.sendWheel(with: event)
+                    return nil
+                }
+            }
 
             // After exiting copy-mode, ignore scroll events for 500ms
             // to prevent residual trackpad momentum from re-entering.

@@ -98,6 +98,7 @@ struct ContentView: View {
     @AppStorage("showBoardInExpanded") var showBoardInExpanded = false
     @State var sidebarVisibility: NavigationSplitViewVisibility = .detailOnly
     @State var showNewTask = false
+    @State var showImportSession = false
     @State var showOnboarding = false
     @State var showCreateChannel = false
     @State var renameChannelName: String? = nil
@@ -899,6 +900,18 @@ struct ContentView: View {
 
     private var boardWithSheets: some View {
         boardWithOverlays
+            .sheet(isPresented: $showImportSession) {
+                ImportSessionDialog(
+                    isPresented: $showImportSession,
+                    sessions: SessionImport.importable(sessions: store.state.sessions, links: store.state.links),
+                    projects: store.state.configuredProjects,
+                    layout: ClaudeConfigDirectories.current,
+                    onImport: { ids in store.dispatch(.importSessions(sessionIds: ids)) }
+                )
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .kanbanCodeImportSession).receive(on: RunLoop.main)) { _ in
+                showImportSession = true
+            }
             .sheet(isPresented: $showNewTask) {
                 NewTaskDialog(
                     isPresented: $showNewTask,
@@ -2314,6 +2327,9 @@ struct ContentView: View {
             },
             CommandItem("New Task", icon: "plus", shortcut: AppShortcut.newTask.displayString) { [self] in
                 presentNewTask()
+            },
+            CommandItem("Import Session…", icon: "square.and.arrow.down", shortcut: "⇧⌘I") { [self] in
+                showImportSession = true
             },
         ]
 

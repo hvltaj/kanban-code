@@ -281,10 +281,18 @@ struct BoardView: View {
                         .font(.app(.caption))
                         .foregroundStyle(.tertiary)
 
-                    Button(action: onNewTask) {
-                        Label("New Task  \(AppShortcut.newTask.displayString)", systemImage: "plus")
+                    HStack(spacing: 8) {
+                        Button(action: onNewTask) {
+                            Label("New Task  \(AppShortcut.newTask.displayString)", systemImage: "plus")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button {
+                            NotificationCenter.default.post(name: .kanbanCodeImportSession, object: nil)
+                        } label: {
+                            Label("Import Session  ⇧⌘I", systemImage: "square.and.arrow.down")
+                        }
+                        .buttonStyle(.bordered)
                     }
-                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
             }

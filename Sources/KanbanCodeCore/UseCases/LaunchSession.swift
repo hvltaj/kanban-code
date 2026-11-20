@@ -80,8 +80,11 @@ public final class LaunchSession: SessionLauncher, @unchecked Sendable {
         modelOverride: String? = nil
     ) async throws -> String {
         // Kill stale tmux session if one exists — we always want a fresh resume
+        // The stale session of this conversation ends with its id prefix;
+        // the card's shells (`<name>-sh1`, `<name>-bottom`) start with the
+        // same name and must survive the resume.
         let existing = try await tmux.listSessions()
-        if let match = existing.first(where: { $0.name.contains(String(sessionId.prefix(8))) }) {
+        if let match = existing.first(where: { $0.name.hasSuffix(String(sessionId.prefix(8))) }) {
             try? await tmux.killSession(name: match.name)
         }
 
