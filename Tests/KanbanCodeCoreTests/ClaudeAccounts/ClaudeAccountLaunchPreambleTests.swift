@@ -66,6 +66,14 @@ struct ClaudeAccountLaunchPreambleTests {
             assistant: .claude, isLocal: false, projectPath: "/home/u/ov/x", layout: layout).preamble(shell: nil) == nil)
     }
 
+    @Test("a card's shell runs the command of the account claiming its folder")
+    func shellCommand() {
+        #expect(layout.shellLaunchCommand(forPath: "/home/u/ov/repos/koa") == "source ~/.zshrc.ov")
+        #expect(layout.shellLaunchCommand(forPath: "/home/u/vw/repos/lz/.claude/worktrees/x") == "source ~/.zshrc.vw")
+        #expect(layout.shellLaunchCommand(forPath: "/home/u/plain/x") == nil)
+        #expect(layout.shellLaunchCommand(forPath: "/home/u/other") == nil)
+    }
+
     @Test("the command is kept in settings, and a blank one reads as none")
     func coding() throws {
         let account = ClaudeAccount(name: "OV", configDirectory: "~/.claude-ov", launchPreamble: "source ~/.zshrc.ov")
