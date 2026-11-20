@@ -710,9 +710,12 @@ struct CardDetailView: View {
     }
 
     /// Opens the bottom shell under a running assistant session that has
-    /// none, once per card.
+    /// none, once per card. Only once the session runs: a launch or resume
+    /// names its tmux session before creating it, and replaces the card's
+    /// terminals while it does.
     private func openBottomShellIfNeeded() {
         guard claudeTmuxSession != nil, bottomShellSession == nil,
+              card.link.isLaunching != true, card.sessionStatus == .live,
               !autoShellRequested.contains(card.id) else { return }
         autoShellRequested.insert(card.id)
         onCreateBottomTerminal()
@@ -1147,6 +1150,7 @@ struct CardDetailView: View {
                 openBottomShellIfNeeded()
             }
             .onChange(of: claudeTmuxSession) { openBottomShellIfNeeded() }
+            .onChange(of: card.sessionStatus == .live) { openBottomShellIfNeeded() }
             .onChange(of: card.id) { openBottomShellIfNeeded() }
         } else {
             // No session at all — bare placeholder
