@@ -254,10 +254,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         )
     }
 
-    /// Prevent Cmd+W from closing the single window — close terminal tab instead.
+    enum WindowCloseAction: Equatable {
+        case closeTerminalTab
+        case hideWindow
+    }
+
+    /// Cmd+W (a key press) closes the terminal tab instead of the single
+    /// window. The close button (a click) hides the window: the app keeps
+    /// running from the system tray, and the Dock icon or the tray brings
+    /// the same window back.
+    static func windowCloseAction(for eventType: NSEvent.EventType?) -> WindowCloseAction {
+        eventType == .keyDown ? .closeTerminalTab : .hideWindow
+    }
+
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        NotificationCenter.default.post(name: .kanbanCloseTerminalTab, object: nil)
+        switch Self.windowCloseAction(for: NSApp.currentEvent?.type) {
+        case .closeTerminalTab:
+            NotificationCenter.default.post(name: .kanbanCloseTerminalTab, object: nil)
+        case .hideWindow:
+            sender.orderOut(nil)
+        }
         return false
+    }
+
+    /// A Dock click with the window hidden brings it back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag, let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+            window.makeKeyAndOrderFront(nil)
+        }
+        return true
     }
 
     func register(channelShareController: ChannelShareController) {
