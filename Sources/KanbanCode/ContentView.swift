@@ -501,7 +501,7 @@ struct ContentView: View {
 
     /// Shared factory for CardDetailView — used by both the inspector and expanded mode.
     private func makeCardDetailView(card: KanbanCodeCard) -> CardDetailView {
-        CardDetailView(
+        var view = CardDetailView(
             card: card,
             sessionStore: assistantRegistry.store(for: card.link.effectiveAssistant) ?? store.sessionStore,
             selectedTab: $detailTab,
@@ -622,6 +622,8 @@ struct ContentView: View {
             ),
             isDroppingImage: $isDroppingImage
         )
+        view.onCreateBottomTerminal = { createExtraTerminal(cardId: card.id, bottom: true) }
+        return view
     }
 
     private func copyConversationMarkdown(cardId: String) {

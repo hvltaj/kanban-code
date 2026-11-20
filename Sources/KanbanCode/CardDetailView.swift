@@ -45,6 +45,8 @@ struct CardDetailView: View {
     var canCleanupWorktree: Bool = true
     var onDeleteCard: () -> Void = {}
     var onCreateTerminal: () -> Void = {}
+    /// Opens the card's shell under the content (`TmuxLink.bottomShellSuffix`).
+    var onCreateBottomTerminal: () -> Void = {}
     var onKillTerminal: (String) -> Void = { _ in }
     var onRenameTerminal: (String, String) -> Void = { _, _ in } // (sessionName, label)
     var onReorderTerminal: (String, String?) -> Void = { _, _ in } // (sessionName, beforeSession)
@@ -75,15 +77,11 @@ struct CardDetailView: View {
     @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = 12
     @AppStorage("preferChatView") private var preferChatView = false
-    /// The card's shell sits under the assistant (split) instead of in a tab
-    /// next to it, and one is opened for a running session that has none.
-    @AppStorage("shellBelowAssistant") private var shellBelowAssistant = true
     /// Share of the height the shell under the assistant takes.
     @AppStorage("shellSplitFraction") private var shellSplitFraction = ShellSplit.defaultFraction
-    /// Cards whose shell this view opened itself: once per card, so closing
-    /// it is respected, and the new shell does not take the selection.
+    /// Cards whose bottom shell this view opened itself: once per card, so
+    /// closing it is respected.
     @State private var autoShellRequested: Set<String> = []
-    @State private var autoShellPendingFor: String?
 
     @State private var turns: [ConversationTurn] = []
     @State private var isLoadingHistory = false
@@ -668,7 +666,7 @@ struct CardDetailView: View {
     /// All live shell session names (extras + live shell-only primary).
     private var shellSessions: [String] {
         guard let tmux = card.link.tmuxLink else { return [] }
-        var sessions = tmux.extraSessions ?? []
+        var sessions = (tmux.extraSessions ?? []).filter { !TmuxLink.isBottomShell($0) }
         if tmux.isShellOnly == true && tmux.isPrimaryDead != true {
             sessions.insert(tmux.sessionName, at: 0)
         }
@@ -690,76 +688,56 @@ struct CardDetailView: View {
     }
 
 
-    /// The assistant on top and the card's shell under it.
+    /// The card's shell under the content, nil when it has none.
+    private var bottomShellSession: String? {
+        card.link.tmuxLink?.extraSessions?.first { TmuxLink.isBottomShell($0) }
+    }
+
     @ViewBuilder
-    private func shellSplitView(claudeSession: String, status: CardSessionStatus) -> some View {
-        ShellSplitLayout(fraction: $shellSplitFraction) {
-            ZStack {
-                if preferChatView {
-                    chatViewForCurrentCard
-                        .task(id: "chatview-\(card.id)") {
-                            await loadHistory()
-                            startHistoryWatcher()
-                        }
-                } else {
-                    TerminalContainerView(
-                        sessions: [claudeSession],
-                        activeSession: claudeSession,
-                        grabFocus: terminalGrabFocus,
-                        githubBaseURL: githubBaseURL
-                    )
-                    .equatable()
-                    .id("split-assistant")
-                    .opacity(status.showsTerminal ? 1 : 0)
-                }
-                if !status.showsTerminal {
-                    transcriptBehind(status)
-                } else if status != .live {
-                    sessionStatusBar(status)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .allowsHitTesting(false)
-                }
-            }
-        } bottom: {
+    private var bottomShellView: some View {
+        if let bottom = bottomShellSession {
             TerminalContainerView(
-                sessions: shellSessions,
-                activeSession: splitShellSession,
-                grabFocus: terminalGrabFocus,
+                sessions: [bottom],
+                activeSession: bottom,
+                grabFocus: false,
                 githubBaseURL: githubBaseURL
             )
             .equatable()
-            .id("split-shell")
-        }
-        .onChange(of: terminalGrabFocus) {
-            if terminalGrabFocus {
-                let session = effectiveActiveSession ?? claudeSession
-                if !session.isEmpty {
-                    TerminalCache.shared.focusTerminal(for: session)
-                }
-                DispatchQueue.main.async { terminalGrabFocus = false }
-            }
+            .id("bottom-shell")
+        } else {
+            Color.clear
         }
     }
 
-    /// Assistant on top and a shell under it, both visible.
-    private var isShellSplit: Bool {
-        shellBelowAssistant && claudeTmuxSession != nil && !shellSessions.isEmpty && selectedBrowserTabId == nil
-    }
-
-    /// The shell shown under the assistant: the selected one, else the first.
-    private var splitShellSession: String {
-        if let selected = selectedTerminalSession, shellSessions.contains(selected) { return selected }
-        return shellSessions.first ?? ""
-    }
-
-    /// Opens the shell under a running assistant session that has none,
-    /// once per card.
-    private func openShellBelowAssistantIfNeeded() {
-        guard shellBelowAssistant, claudeTmuxSession != nil, shellSessions.isEmpty,
+    /// Opens the bottom shell under a running assistant session that has
+    /// none, once per card.
+    private func openBottomShellIfNeeded() {
+        guard claudeTmuxSession != nil, bottomShellSession == nil,
               !autoShellRequested.contains(card.id) else { return }
         autoShellRequested.insert(card.id)
-        autoShellPendingFor = card.id
-        onCreateTerminal()
+        onCreateBottomTerminal()
+    }
+
+    /// The terminal icon: closes the selected (else the last) terminal tab,
+    /// or opens one when there is none.
+    private func toggleTabShell() {
+        if let selected = selectedTerminalSession, shellSessions.contains(selected) {
+            onKillTerminal(selected)
+        } else if let last = shellSessions.last {
+            onKillTerminal(last)
+        } else {
+            onCreateTerminal()
+        }
+    }
+
+    /// The split icon: closes the bottom shell, or opens it.
+    private func toggleBottomShell() {
+        autoShellRequested.insert(card.id)
+        if let bottom = bottomShellSession {
+            onKillTerminal(bottom)
+        } else {
+            onCreateBottomTerminal()
+        }
     }
 
     /// Snapshot of tab bar state for action button visibility.
@@ -900,25 +878,13 @@ struct CardDetailView: View {
                     }
 
                     // + button outside capsule, like Finder
-                    Button(action: onCreateTerminal) {
+                    Button(action: toggleTabShell) {
                         Image(systemName: "terminal")
                             .font(.app(.caption))
                     }
                     .buttonStyle(.borderless)
-                    .help("Open new terminal")
+                    .help(shellSessions.isEmpty ? "Open a terminal tab" : "Close the terminal tab")
                     .padding(.leading, 8)
-                    .fixedSize()
-
-                    Button {
-                        shellBelowAssistant.toggle()
-                        if shellBelowAssistant { openShellBelowAssistantIfNeeded() }
-                    } label: {
-                        Image(systemName: shellBelowAssistant ? "rectangle.split.1x2.fill" : "rectangle.split.1x2")
-                            .font(.app(.caption))
-                    }
-                    .buttonStyle(.borderless)
-                    .help(shellBelowAssistant ? "Show terminals as tabs" : "Show the terminal under the assistant")
-                    .padding(.leading, 4)
                     .fixedSize()
                     .dropDestination(for: String.self) { items, _ in
                         guard let dropped = items.first else { return false }
@@ -929,6 +895,15 @@ struct CardDetailView: View {
                     } isTargeted: { targeted in
                         dropTargetTab = targeted ? "_end_" : (dropTargetTab == "_end_" ? nil : dropTargetTab)
                     }
+
+                    Button(action: toggleBottomShell) {
+                        Image(systemName: bottomShellSession != nil ? "rectangle.split.1x2.fill" : "rectangle.split.1x2")
+                            .font(.app(.caption))
+                    }
+                    .buttonStyle(.borderless)
+                    .help(bottomShellSession != nil ? "Close the terminal below" : "Open a terminal below")
+                    .padding(.leading, 4)
+                    .fixedSize()
 
                     // Globe button for new browser tab
                     Button {
@@ -1012,11 +987,11 @@ struct CardDetailView: View {
                     Divider()
                 }
 
-                // Content area: either ChatView or TerminalContainerView (not both)
+                // Content area: either ChatView or TerminalContainerView (not
+                // both), with the bottom shell under it when the card has one.
+                ShellSplitLayout(fraction: $shellSplitFraction, showsBottom: bottomShellSession != nil) {
                 ZStack {
-                    if isShellSplit, let claudeSession = claudeTmuxSession {
-                        shellSplitView(claudeSession: claudeSession, status: status)
-                    } else if preferChatView && isClaudeTabSelected {
+                    if preferChatView && isClaudeTabSelected {
                         // Chat mode: no terminal mounted (saves CPU, fixes scroll)
                         ZStack {
                             chatViewForCurrentCard
@@ -1031,9 +1006,8 @@ struct CardDetailView: View {
                             startHistoryWatcher()
                         }
                     }
-                    if !isShellSplit && (!preferChatView || (selectedTerminalSession != nil || selectedBrowserTabId != nil)) {
-                        // Terminal mode (the split above holds every terminal
-                        // itself: a terminal view lives in one container only)
+                    if !preferChatView || (selectedTerminalSession != nil || selectedBrowserTabId != nil) {
+                        // Terminal mode
                         TerminalContainerView(
                             sessions: allLiveSessions,
                             activeSession: effectiveActiveSession ?? allLiveSessions.first ?? "",
@@ -1114,6 +1088,9 @@ struct CardDetailView: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
+                } bottom: {
+                    bottomShellView
+                }
                 // Floating chat/terminal toggle — only on assistant tab
                 .overlay(alignment: .topTrailing) {
                     if isClaudeTabSelected, openConversation == nil {
@@ -1153,10 +1130,6 @@ struct CardDetailView: View {
                 if let selected = selectedTerminalSession, !shells.contains(selected) {
                     // Selected shell was killed — go to Claude tab (not another shell)
                     selectedTerminalSession = nil
-                } else if shells.count > knownShellCount, autoShellPendingFor == card.id {
-                    // The shell this view opened under the assistant: the
-                    // assistant keeps the selection.
-                    autoShellPendingFor = nil
                 } else if shells.count > knownShellCount, let last = shells.last, knownShellCount >= 0 {
                     // New SHELL was added (not Claude resuming) — auto-switch to it
                     selectedTerminalSession = last
@@ -1171,10 +1144,10 @@ struct CardDetailView: View {
             .onAppear {
                 knownShellCount = shellSessions.count
                 startPathPolling()
-                openShellBelowAssistantIfNeeded()
+                openBottomShellIfNeeded()
             }
-            .onChange(of: claudeTmuxSession) { openShellBelowAssistantIfNeeded() }
-            .onChange(of: card.id) { openShellBelowAssistantIfNeeded() }
+            .onChange(of: claudeTmuxSession) { openBottomShellIfNeeded() }
+            .onChange(of: card.id) { openBottomShellIfNeeded() }
         } else {
             // No session at all — bare placeholder
             VStack(spacing: 12) {

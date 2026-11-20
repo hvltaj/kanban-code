@@ -21,6 +21,9 @@ enum ShellSplit {
 struct ShellSplitLayout<Top: View, Bottom: View>: View {
 
     @Binding var fraction: Double
+    /// Without a bottom view the top takes the whole height; the layout
+    /// stays the same so the top keeps its identity (and its terminals).
+    var showsBottom = true
     @ViewBuilder var top: Top
     @ViewBuilder var bottom: Bottom
 
@@ -31,16 +34,19 @@ struct ShellSplitLayout<Top: View, Bottom: View>: View {
         GeometryReader { geo in
             let height = geo.size.height
             let clamped = ShellSplit.clamped(fraction)
-            let bottomHeight = max((height - dividerHeight) * clamped, 0)
-            let topHeight = max(height - dividerHeight - bottomHeight, 0)
+            let divider = showsBottom ? dividerHeight : 0
+            let bottomHeight = showsBottom ? max((height - divider) * clamped, 0) : 0
+            let topHeight = max(height - divider - bottomHeight, 0)
             VStack(spacing: 0) {
                 top
                     .frame(width: geo.size.width, height: topHeight)
                     .clipped()
-                divider(height: height)
-                bottom
-                    .frame(width: geo.size.width, height: bottomHeight)
-                    .clipped()
+                if showsBottom {
+                    self.divider(height: height)
+                    bottom
+                        .frame(width: geo.size.width, height: bottomHeight)
+                        .clipped()
+                }
             }
         }
     }

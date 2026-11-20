@@ -181,7 +181,9 @@ extension ContentView {
         }
     }
 
-    func createExtraTerminal(cardId: String) {
+    /// `bottom`: the card's shell under its content
+    /// (`TmuxLink.bottomShellSuffix`), at most one per card.
+    func createExtraTerminal(cardId: String, bottom: Bool = false) {
         guard let card = store.state.cards.first(where: { $0.id == cardId }) else { return }
 
         if let tmux = card.link.tmuxLink {
@@ -189,9 +191,15 @@ extension ContentView {
             let existing = tmux.extraSessions ?? []
             let liveTmux = store.state.tmuxSessions // live tmux sessions from last reconciliation
             let baseName = tmux.sessionName
-            var n = 1
-            while existing.contains("\(baseName)-sh\(n)") || liveTmux.contains("\(baseName)-sh\(n)") { n += 1 }
-            let newName = "\(baseName)-sh\(n)"
+            let newName: String
+            if bottom {
+                newName = baseName + TmuxLink.bottomShellSuffix
+                guard !existing.contains(newName) else { return }
+            } else {
+                var n = 1
+                while existing.contains("\(baseName)-sh\(n)") || liveTmux.contains("\(baseName)-sh\(n)") { n += 1 }
+                newName = "\(baseName)-sh\(n)"
+            }
             // The terminal opens before the effect has created the session on
             // the machine, so it has to know it is a remote one from the
             // first frame; a local attach would find no such session.
