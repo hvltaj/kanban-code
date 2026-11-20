@@ -28,17 +28,10 @@ enum CardDropIntent: Equatable {
             }
             return .move
 
-        case .inReview:
-            if card.link.prLinks.isEmpty {
-                return .invalid("Cannot move to In Review - card has no pull request")
-            }
-            return .move
-
-        case .done:
-            let hasMergedPR = card.link.prLinks.contains { $0.status == .merged }
-            if !hasMergedPR {
-                return .invalid("Cannot move to Done - no merged pull request")
-            }
+        case .inReview, .done:
+            // A card's pull request can live where Kanban does not look
+            // (Bitbucket, a repo another gh account sees): the user's drag is
+            // the signal then, and it stays (a manual column override).
             return .move
 
         case .allSessions:

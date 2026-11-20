@@ -1075,6 +1075,29 @@ public enum Effect: Sendable {
 public enum Reducer {
     /// DM state is keyed by a stable identifier for the OTHER party.
     /// Uses cardId when present, else `@handle`.
+    /// Whether a card keeps the column the user dragged it to, given what
+    /// discovery found. Backlog is sticky: the user parked the card. In
+    /// Review and Done are sticky until Claude works on the card again: a
+    /// pull request Kanban cannot see (Bitbucket) gives no other signal, and
+    /// the session's idle activity must not send it back to Waiting. Any
+    /// other placement gives way once there is definitive activity data or
+    /// the card's terminal is gone.
+    static func settleManualColumn(_ link: inout Link, activity: ActivityState?, hasLiveTmux: Bool) {
+        guard link.manualOverrides.column, link.column != .backlog else { return }
+        let deadTmux = link.tmuxLink != nil && !hasLiveTmux
+        if link.column == .inReview || link.column == .done {
+            if deadTmux { link.tmuxLink = nil }
+            if activity == .activelyWorking { link.manualOverrides.column = false }
+            return
+        }
+        if activity != nil && activity != .stale {
+            link.manualOverrides.column = false
+        } else if deadTmux {
+            link.tmuxLink = nil
+            link.manualOverrides.column = false
+        }
+    }
+
     public static func dmKey(_ p: ChannelParticipant) -> String {
         p.cardId ?? "@\(p.handle)"
     }
@@ -2868,16 +2891,7 @@ public enum Reducer {
                 } ?? false
                 let hasWorktree = link.worktreeLink?.branch != nil
 
-                // Clear manual column override when we have definitive data.
-                // Backlog is sticky — the user explicitly parked this card.
-                if link.manualOverrides.column && link.column != .backlog {
-                    if activity != nil && activity != .stale {
-                        link.manualOverrides.column = false
-                    } else if link.tmuxLink != nil && !hasTmux {
-                        link.tmuxLink = nil
-                        link.manualOverrides.column = false
-                    }
-                }
+                Self.settleManualColumn(&link, activity: activity, hasLiveTmux: hasTmux)
 
                 UpdateCardColumn.update(
                     link: &link,

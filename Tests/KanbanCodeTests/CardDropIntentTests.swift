@@ -19,8 +19,8 @@ struct CardDropIntentTests {
         #expect(CardDropIntent.resolve(card, to: .inProgress) == .start)
     }
 
-    @Test("Cards without pull requests cannot be dropped into In Review")
-    func cardWithoutPRCannotMoveToReview() {
+    @Test("Cards without pull requests can be dropped into In Review: the PR may be where Kanban cannot see it (Bitbucket)")
+    func cardWithoutPRMovesToReview() {
         let card = KanbanCodeCard(
             link: Link(
                 id: "card_waiting",
@@ -31,14 +31,11 @@ struct CardDropIntentTests {
             )
         )
 
-        #expect(
-            CardDropIntent.resolve(card, to: .inReview)
-                == .invalid("Cannot move to In Review - card has no pull request")
-        )
+        #expect(CardDropIntent.resolve(card, to: .inReview) == .move)
     }
 
-    @Test("Cards without merged pull requests cannot be dropped into Done")
-    func cardWithoutMergedPRCannotMoveToDone() {
+    @Test("Cards without merged pull requests can be dropped into Done")
+    func cardWithoutMergedPRMovesToDone() {
         let card = KanbanCodeCard(
             link: Link(
                 id: "card_review",
@@ -50,10 +47,7 @@ struct CardDropIntentTests {
             )
         )
 
-        #expect(
-            CardDropIntent.resolve(card, to: .done)
-                == .invalid("Cannot move to Done - no merged pull request")
-        )
+        #expect(CardDropIntent.resolve(card, to: .done) == .move)
     }
 
     @Test("Archived cards can be restored to Backlog")
