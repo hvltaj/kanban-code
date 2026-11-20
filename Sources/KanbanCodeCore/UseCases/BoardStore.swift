@@ -745,6 +745,8 @@ public final class AppState: @unchecked Sendable {
 public enum Action: Sendable {
     // UI actions
     case createManualTask(Link)
+    /// Cards for sessions found on disk that have none (`SessionImport`).
+    case importSessions(sessionIds: [String])
     case createTerminal(cardId: String)
     case addExtraTerminal(cardId: String, sessionName: String)
     case launchCard(cardId: String, prompt: String, projectPath: String, worktreeName: String?, runRemotely: Bool, commandOverride: String?)
@@ -1073,8 +1075,6 @@ public enum Effect: Sendable {
 /// Pure function: (state, action) → (state', effects).
 /// No async. No side effects. Fully testable.
 public enum Reducer {
-    /// DM state is keyed by a stable identifier for the OTHER party.
-    /// Uses cardId when present, else `@handle`.
     /// Whether a card keeps the column the user dragged it to, given what
     /// discovery found. Backlog is sticky: the user parked the card. In
     /// Review and Done are sticky until Claude works on the card again: a
@@ -1098,6 +1098,8 @@ public enum Reducer {
         }
     }
 
+    /// DM state is keyed by a stable identifier for the OTHER party.
+    /// Uses cardId when present, else `@handle`.
     public static func dmKey(_ p: ChannelParticipant) -> String {
         p.cardId ?? "@\(p.handle)"
     }
@@ -1220,6 +1222,18 @@ public enum Reducer {
         case .createManualTask(let link):
             state.links[link.id] = link
             return [.upsertLink(link)]
+
+        case .importSessions(let sessionIds):
+            let importable = Set(SessionImport.importable(sessions: state.sessions, links: state.links).map(\.id))
+            var effects: [Effect] = []
+            for sessionId in sessionIds where importable.contains(sessionId) {
+                guard let session = state.sessions[sessionId] else { continue }
+                let link = SessionImport.card(for: session)
+                state.links[link.id] = link
+                effects.append(.upsertLink(link))
+                KanbanCodeLog.info("store", "Imported session \(sessionId.prefix(8)) as card \(link.id.prefix(12))")
+            }
+            return effects
 
         case .createTerminal(let cardId):
             guard var link = state.links[cardId] else { return [] }
