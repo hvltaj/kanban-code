@@ -33,6 +33,14 @@ public struct TmuxLink: Codable, Sendable, Equatable {
     /// Total count of terminals.
     public var terminalCount: Int { allSessionNames.count }
 
+    /// The name ending of the card's shell shown under its content rather
+    /// than in a tab.
+    public static let bottomShellSuffix = "-bottom"
+
+    public static func isBottomShell(_ sessionName: String) -> Bool {
+        sessionName.hasSuffix(bottomShellSuffix)
+    }
+
     public init(sessionName: String, extraSessions: [String]? = nil, isShellOnly: Bool = false, isPrimaryDead: Bool = false) {
         self.sessionName = sessionName
         self.extraSessions = extraSessions
