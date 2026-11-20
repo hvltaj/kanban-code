@@ -5,6 +5,16 @@ import KanbanCodeCore
 struct CardView: View {
     let card: KanbanCodeCard
     let isSelected: Bool
+
+    /// The card's own color, else its Claude account's default.
+    private var cardTint: Color? {
+        CardColor.effective(for: card.link, layout: ClaudeConfigDirectories.current)?.tint
+    }
+
+    private var cardBackground: Color {
+        if let tint = cardTint { return tint.opacity(isSelected ? 0.26 : 0.16) }
+        return isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04)
+    }
     let onCopyConversationMarkdown: () -> Void
     let subagentCount: Int
     let activeDirectSubagentCount: Int
@@ -107,10 +117,12 @@ struct CardView: View {
             }
             .padding(6)
         }
-        .background(
-            isSelected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.04),
-            in: RoundedRectangle(cornerRadius: 8)
-        )
+        .background(cardBackground, in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if isSelected, cardTint != nil {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1.5)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture { onSelect() }
         .contextMenu {

@@ -111,6 +111,20 @@ struct ClaudeAccountsSettingsView: View {
         Text("Runs in the session's shell before Claude starts or resumes, for this account's local cards.")
             .font(.caption)
             .foregroundStyle(.tertiary)
+        Picker("Card color", selection: colorBinding(index)) {
+            Text("None").tag(CardColor?.none)
+            ForEach(CardColor.allCases) { color in
+                Label {
+                    Text(color.displayName)
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(color.tint)
+                }
+                .tag(CardColor?.some(color))
+            }
+        }
+        Text("Default tint of this account's cards. A color picked on a card wins.")
+            .font(.caption)
+            .foregroundStyle(.tertiary)
         if let installed = hooksInstalled[account.configDirectory] {
             HStack {
                 Label("Hooks", systemImage: installed ? "checkmark.circle.fill" : "xmark.circle")
@@ -174,6 +188,17 @@ struct ClaudeAccountsSettingsView: View {
                     .split(whereSeparator: { $0 == "," || $0 == "\n" })
                     .map { $0.trimmingCharacters(in: .whitespaces) }
                     .filter { !$0.isEmpty }
+                scheduleSave()
+            }
+        )
+    }
+
+    private func colorBinding(_ index: Int) -> Binding<CardColor?> {
+        Binding(
+            get: { accounts.indices.contains(index) ? accounts[index].color : nil },
+            set: { value in
+                guard accounts.indices.contains(index) else { return }
+                accounts[index].color = value
                 scheduleSave()
             }
         )

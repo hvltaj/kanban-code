@@ -751,6 +751,8 @@ public enum Action: Sendable {
     case resumeCard(cardId: String)
     case moveCard(cardId: String, to: KanbanCodeColumn)
     case renameCard(cardId: String, name: String)
+    /// nil goes back to the account's default color.
+    case setCardColor(cardId: String, color: CardColor?)
     case setCardPinned(cardId: String, isPinned: Bool)
     case setSelfCompactContextThreshold(cardId: String, thresholdTokens: Int?)
     case relinkSession(cardId: String, sessionLink: SessionLink)
@@ -1343,6 +1345,13 @@ public enum Reducer {
                 effects.append(.updateSessionIndex(sessionId: sessionId, name: name))
             }
             return effects
+
+        case .setCardColor(let cardId, let color):
+            guard var link = state.links[cardId], link.color != color else { return [] }
+            link.color = color
+            link.updatedAt = .now
+            state.links[cardId] = link
+            return [.upsertLink(link)]
 
         case .setCardPinned(let cardId, let isPinned):
             guard var link = state.links[cardId] else { return [] }
