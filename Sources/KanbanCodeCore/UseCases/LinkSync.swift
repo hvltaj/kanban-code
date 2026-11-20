@@ -45,6 +45,7 @@ public enum LinkSync {
         SharedField("promptBody", \.promptBody),
         SharedField("promptImagePaths", \.promptImagePaths),
         SharedField("parentCardId", \.parentCardId),
+        SharedField("color", \.color),
         SharedField("modelOverride", \.modelOverride),
         SharedField("selfCompactContextThresholdTokens", \.selfCompactContextThresholdTokens),
         SharedField("prLinks", \.prLinks),
@@ -321,7 +322,7 @@ public enum LinkSync {
     /// foreign cards exactly as their owner sent them.
     public static func allowsForeignEdits(_ action: Action) -> Bool {
         switch action {
-        case .moveCard, .renameCard, .setCardPinned, .setSelfCompactContextThreshold, .setCardModel,
+        case .moveCard, .renameCard, .setCardColor, .setCardPinned, .setSelfCompactContextThreshold, .setCardModel,
              .archiveCard, .unarchiveCard, .deleteCard, .reorderCard, .reorderPinnedCard, .updatePrompt,
              .addIssueLinkToCard, .addPRToCard, .markPRMerged, .unlinkFromCard, .createManualTask:
             return true

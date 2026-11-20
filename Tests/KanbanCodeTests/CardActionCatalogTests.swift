@@ -14,6 +14,7 @@ struct CardActionCatalogTests {
         var hits: Set<String> = []
         var copied: [String] = []
         var unarchived: [String] = []
+        var colors: [CardColor?] = []
     }
 
     private static func actions(_ r: Recorder, archive: Bool = true) -> CardActionsMenuActions {
@@ -55,7 +56,8 @@ struct CardActionCatalogTests {
             unarchive: { r.unarchived.append($0) },
             requestAddLink: { _ in },
             continueTargets: [("box", "box")],
-            isSharedMachine: { _ in false }
+            isSharedMachine: { _ in false },
+            setColor: { _, color in r.colors.append(color) }
         )
     }
 
@@ -91,6 +93,18 @@ struct CardActionCatalogTests {
             enabledAssistants: CodingAssistant.allCases,
             environment: environment(r)
         )
+    }
+
+    @Test("the Color menu sets each color and goes back to the account default")
+    func colorMenu() throws {
+        let r = Recorder()
+        let catalog = Self.catalog(Self.card("live"), r)
+        let item = try #require(catalog.sections.joined().first { $0.id == "color" })
+        guard case .submenu(let children) = item.kind else { Issue.record("not a submenu"); return }
+        #expect(children.count == CardColor.allCases.count + 1)
+        #expect(children.first?.isChecked == true)
+        for child in children { if case .perform(let run) = child.kind { run() } }
+        #expect(r.colors == [nil] + CardColor.allCases.map { $0 })
     }
 
     @Test("the palette reaches every action of CardActionsMenuActions")

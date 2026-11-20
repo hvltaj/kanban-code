@@ -21,20 +21,23 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
     /// or resumes (`source ~/.zshrc.work`): the client's credentials and
     /// tools for its sessions only. nil runs nothing.
     public var launchPreamble: String?
+    /// The color of this account's cards, unless a card has its own.
+    public var color: CardColor?
 
     public init(
         name: String, configDirectory: String, projectPaths: [String] = [], githubUser: String? = nil,
-        launchPreamble: String? = nil
+        launchPreamble: String? = nil, color: CardColor? = nil
     ) {
         self.name = name
         self.configDirectory = configDirectory
         self.projectPaths = projectPaths
         self.githubUser = githubUser
         self.launchPreamble = launchPreamble
+        self.color = color
     }
 
     private enum CodingKeys: String, CodingKey {
-        case name, configDirectory, projectPaths, githubUser, launchPreamble
+        case name, configDirectory, projectPaths, githubUser, launchPreamble, color
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,6 +51,7 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
         let preamble = (try? c.decodeIfPresent(String.self, forKey: .launchPreamble))?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         launchPreamble = (preamble?.isEmpty ?? true) ? nil : preamble
+        color = (try? c.decodeIfPresent(CardColor.self, forKey: .color)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -57,5 +61,6 @@ public struct ClaudeAccount: Codable, Sendable, Equatable, Identifiable {
         try c.encode(projectPaths, forKey: .projectPaths)
         try c.encodeIfPresent(githubUser, forKey: .githubUser)
         try c.encodeIfPresent(launchPreamble, forKey: .launchPreamble)
+        try c.encodeIfPresent(color, forKey: .color)
     }
 }

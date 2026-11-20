@@ -154,7 +154,10 @@ public actor EffectHandler {
 
         case .createTmuxSession(let cardId, let name, let path, let isExtra):
             do {
-                try await tmuxAdapter?.createSession(name: name, path: path, command: nil)
+                // A shell gets the launch command of the account claiming its
+                // folder (`source ~/.zshrc.work`), like the assistant session.
+                let command = ClaudeConfigDirectories.current.shellLaunchCommand(forPath: path)
+                try await tmuxAdapter?.createSession(name: name, path: path, command: command)
                 await dispatch(.terminalCreated(cardId: cardId, tmuxName: name))
             } catch {
                 await dispatch(Self.terminalFailure(

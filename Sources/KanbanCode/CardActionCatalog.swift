@@ -50,6 +50,8 @@ struct CardActionEnvironment {
     var continueTargets: [(label: String, target: String)]
     /// Whether a machine is an ssh machine, shared and always on.
     var isSharedMachine: (String) -> Bool
+    /// Sets a card's own color; nil goes back to its account's default.
+    var setColor: (_ cardId: String, _ color: CardColor?) -> Void = { _, _ in }
 
     @MainActor
     static func live(for card: KanbanCodeCard) -> CardActionEnvironment {
@@ -71,7 +73,10 @@ struct CardActionEnvironment {
                 )
             },
             continueTargets: continueTargets(for: card, state: AppComposition.shared.store.state),
-            isSharedMachine: { AppServices.sshTargets[$0] != nil }
+            isSharedMachine: { AppServices.sshTargets[$0] != nil },
+            setColor: { cardId, color in
+                AppComposition.shared.store.dispatch(.setCardColor(cardId: cardId, color: color))
+            }
         )
     }
 
@@ -260,6 +265,7 @@ struct CardActionCatalog {
                 shortcut: .togglePin, kind: .perform { actions.onSetPinned(!pinned) }
             ))
         }
+        items.append(colorItem)
         items.append(compactSettingsItem)
         if actions.subagentCount > 0 {
             items.append(CardActionItem(
@@ -274,6 +280,30 @@ struct CardActionCatalog {
             ))
         }
         return items
+    }
+
+    private var colorItem: CardActionItem {
+        let own = card.link.color
+        let accountColor = ClaudeConfigDirectories.current
+            .account(forPath: card.link.worktreeLink?.path ?? card.link.projectPath ?? "")?.color
+        var children = [CardActionItem(
+            id: "color.default",
+            title: accountColor.map { "Account Default (\($0.displayName))" } ?? "Account Default (None)",
+            isChecked: own == nil,
+            kind: .perform { environment.setColor(card.id, nil) }
+        )]
+        for (i, color) in CardColor.allCases.enumerated() {
+            children.append(CardActionItem(
+                id: "color.\(color.rawValue)", title: color.displayName, icon: "circle.fill",
+                isChecked: own == color, dividerBefore: i == 0,
+                kind: .perform { environment.setColor(card.id, color) }
+            ))
+        }
+        let current = (own ?? accountColor)?.displayName ?? "None"
+        return CardActionItem(
+            id: "color", title: "Color · \(current)", icon: "paintpalette", paletteTitle: "Card Color",
+            kind: .submenu(children)
+        )
     }
 
     private var compactSettingsItem: CardActionItem {

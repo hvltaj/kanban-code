@@ -75,6 +75,15 @@ struct CardDetailView: View {
     @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = 12
     @AppStorage("preferChatView") private var preferChatView = false
+    /// The card's shell sits under the assistant (split) instead of in a tab
+    /// next to it, and one is opened for a running session that has none.
+    @AppStorage("shellBelowAssistant") private var shellBelowAssistant = true
+    /// Share of the height the shell under the assistant takes.
+    @AppStorage("shellSplitFraction") private var shellSplitFraction = ShellSplit.defaultFraction
+    /// Cards whose shell this view opened itself: once per card, so closing
+    /// it is respected, and the new shell does not take the selection.
+    @State private var autoShellRequested: Set<String> = []
+    @State private var autoShellPendingFor: String?
 
     @State private var turns: [ConversationTurn] = []
     @State private var isLoadingHistory = false
@@ -680,6 +689,79 @@ struct CardDetailView: View {
         return selectedTerminalSession
     }
 
+
+    /// The assistant on top and the card's shell under it.
+    @ViewBuilder
+    private func shellSplitView(claudeSession: String, status: CardSessionStatus) -> some View {
+        ShellSplitLayout(fraction: $shellSplitFraction) {
+            ZStack {
+                if preferChatView {
+                    chatViewForCurrentCard
+                        .task(id: "chatview-\(card.id)") {
+                            await loadHistory()
+                            startHistoryWatcher()
+                        }
+                } else {
+                    TerminalContainerView(
+                        sessions: [claudeSession],
+                        activeSession: claudeSession,
+                        grabFocus: terminalGrabFocus,
+                        githubBaseURL: githubBaseURL
+                    )
+                    .equatable()
+                    .id("split-assistant")
+                    .opacity(status.showsTerminal ? 1 : 0)
+                }
+                if !status.showsTerminal {
+                    transcriptBehind(status)
+                } else if status != .live {
+                    sessionStatusBar(status)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .allowsHitTesting(false)
+                }
+            }
+        } bottom: {
+            TerminalContainerView(
+                sessions: shellSessions,
+                activeSession: splitShellSession,
+                grabFocus: terminalGrabFocus,
+                githubBaseURL: githubBaseURL
+            )
+            .equatable()
+            .id("split-shell")
+        }
+        .onChange(of: terminalGrabFocus) {
+            if terminalGrabFocus {
+                let session = effectiveActiveSession ?? claudeSession
+                if !session.isEmpty {
+                    TerminalCache.shared.focusTerminal(for: session)
+                }
+                DispatchQueue.main.async { terminalGrabFocus = false }
+            }
+        }
+    }
+
+    /// Assistant on top and a shell under it, both visible.
+    private var isShellSplit: Bool {
+        shellBelowAssistant && claudeTmuxSession != nil && !shellSessions.isEmpty && selectedBrowserTabId == nil
+    }
+
+    /// The shell shown under the assistant: the selected one, else the first.
+    private var splitShellSession: String {
+        if let selected = selectedTerminalSession, shellSessions.contains(selected) { return selected }
+        return shellSessions.first ?? ""
+    }
+
+    /// Opens the shell under a running assistant session that has none,
+    /// once per card.
+    private func openShellBelowAssistantIfNeeded() {
+        guard shellBelowAssistant, claudeTmuxSession != nil, shellSessions.isEmpty,
+              !autoShellRequested.contains(card.id) else { return }
+        autoShellRequested.insert(card.id)
+        autoShellPendingFor = card.id
+        onCreateTerminal()
+    }
+
     /// Snapshot of tab bar state for action button visibility.
     private var tabBarActionState: TabBarActionState {
         TabBarActionState(
@@ -826,6 +908,18 @@ struct CardDetailView: View {
                     .help("Open new terminal")
                     .padding(.leading, 8)
                     .fixedSize()
+
+                    Button {
+                        shellBelowAssistant.toggle()
+                        if shellBelowAssistant { openShellBelowAssistantIfNeeded() }
+                    } label: {
+                        Image(systemName: shellBelowAssistant ? "rectangle.split.1x2.fill" : "rectangle.split.1x2")
+                            .font(.app(.caption))
+                    }
+                    .buttonStyle(.borderless)
+                    .help(shellBelowAssistant ? "Show terminals as tabs" : "Show the terminal under the assistant")
+                    .padding(.leading, 4)
+                    .fixedSize()
                     .dropDestination(for: String.self) { items, _ in
                         guard let dropped = items.first else { return false }
                         reorderTab(dropped, before: nil)
@@ -920,7 +1014,9 @@ struct CardDetailView: View {
 
                 // Content area: either ChatView or TerminalContainerView (not both)
                 ZStack {
-                    if preferChatView && isClaudeTabSelected {
+                    if isShellSplit, let claudeSession = claudeTmuxSession {
+                        shellSplitView(claudeSession: claudeSession, status: status)
+                    } else if preferChatView && isClaudeTabSelected {
                         // Chat mode: no terminal mounted (saves CPU, fixes scroll)
                         ZStack {
                             chatViewForCurrentCard
@@ -935,8 +1031,9 @@ struct CardDetailView: View {
                             startHistoryWatcher()
                         }
                     }
-                    if !preferChatView || (selectedTerminalSession != nil || selectedBrowserTabId != nil) {
-                        // Terminal mode
+                    if !isShellSplit && (!preferChatView || (selectedTerminalSession != nil || selectedBrowserTabId != nil)) {
+                        // Terminal mode (the split above holds every terminal
+                        // itself: a terminal view lives in one container only)
                         TerminalContainerView(
                             sessions: allLiveSessions,
                             activeSession: effectiveActiveSession ?? allLiveSessions.first ?? "",
@@ -944,6 +1041,7 @@ struct CardDetailView: View {
                             githubBaseURL: githubBaseURL
                         )
                         .equatable()
+                        .id("tabbed-terminals")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .opacity(allLiveSessions.isEmpty || showStatus || selectedBrowserTabId != nil ? 0 : 1)
                         .onChange(of: githubBaseURL) {
@@ -1055,6 +1153,10 @@ struct CardDetailView: View {
                 if let selected = selectedTerminalSession, !shells.contains(selected) {
                     // Selected shell was killed — go to Claude tab (not another shell)
                     selectedTerminalSession = nil
+                } else if shells.count > knownShellCount, autoShellPendingFor == card.id {
+                    // The shell this view opened under the assistant: the
+                    // assistant keeps the selection.
+                    autoShellPendingFor = nil
                 } else if shells.count > knownShellCount, let last = shells.last, knownShellCount >= 0 {
                     // New SHELL was added (not Claude resuming) — auto-switch to it
                     selectedTerminalSession = last
@@ -1069,7 +1171,10 @@ struct CardDetailView: View {
             .onAppear {
                 knownShellCount = shellSessions.count
                 startPathPolling()
+                openShellBelowAssistantIfNeeded()
             }
+            .onChange(of: claudeTmuxSession) { openShellBelowAssistantIfNeeded() }
+            .onChange(of: card.id) { openShellBelowAssistantIfNeeded() }
         } else {
             // No session at all — bare placeholder
             VStack(spacing: 12) {

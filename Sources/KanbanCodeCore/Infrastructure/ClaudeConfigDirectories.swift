@@ -159,6 +159,13 @@ public struct ClaudeConfigLayout: Sendable, Equatable {
         return accounts.first { $0.configDirectory == literal || Self.resolve($0.configDirectory) == resolved }
     }
 
+    /// What a card's own shell in `path` runs first: the launch command of
+    /// the account claiming the folder, so the shell has that account's
+    /// credentials like its assistant session.
+    public func shellLaunchCommand(forPath path: String) -> String? {
+        account(forPath: path)?.launchPreamble
+    }
+
     /// The folder a new session started in `path` runs with.
     public func directory(forPath path: String) -> String {
         account(forPath: path)?.configDirectory ?? defaultDirectory

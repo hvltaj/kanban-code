@@ -300,7 +300,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard !terminationReplyPending else { return .terminateLater }
+        guard !terminationReplyPending else {
+            // A quit is already waiting for its answer: show the question
+            // again, it may sit on a hidden window.
+            DispatchQueue.main.async { [weak self] in self?.revealQuitConfirmation() }
+            return .terminateLater
+        }
         let localSessions = Self.listManagedTmuxSessionsSync()
         let remoteSessions = Self.listRemoteManagedSessionsSync()
         KanbanCodeLog.info("quit", "Resolved \(localSessions.count) local and \(remoteSessions.count) remote managed tmux session(s)")
@@ -329,6 +334,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
         terminationReplyPending = false
         KanbanCodeLog.info("quit", "Replying to termination: \(shouldTerminate)")
         NSApp.reply(toApplicationShouldTerminate: shouldTerminate)
+    }
+
+    /// Brings the pending quit question to the front, with the window it is
+    /// a sheet of (the close button hides that window).
+    @MainActor
+    private func revealQuitConfirmation() {
+        guard let panel = quitConfirmationPanel else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if let parent = panel.sheetParent {
+            parent.makeKeyAndOrderFront(nil)
+        } else {
+            panel.makeKeyAndOrderFront(nil)
+        }
     }
 
     @MainActor
@@ -376,6 +394,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUs
 
         NSApp.activate(ignoringOtherApps: true)
         if let parent = Self.quitConfirmationParentWindow(excluding: panel) {
+            // The window may be hidden (close button): the sheet must show.
+            parent.makeKeyAndOrderFront(nil)
             parent.beginSheet(panel)
         } else {
             // The main window should normally exist, but retain an AppKit-owned

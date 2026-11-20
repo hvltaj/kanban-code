@@ -210,6 +210,8 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
 
     /// The owning card when this card is a first-class subagent.
     public var parentCardId: String?
+    /// The color the user picked for this card, nil for its account's default.
+    public var color: CardColor?
 
     /// Optional assistant model selected specifically for this card.
     public var modelOverride: String?
@@ -335,6 +337,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
             || tmuxLink != nil
             || launchedAt != nil
             || parentCardId != nil
+            || color != nil
             || isPinned
             || remote != nil
             || worktreeLink != nil
@@ -355,6 +358,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
             && tmuxLink == nil
             && launchedAt == nil
             && parentCardId == nil
+            && color == nil
             && !isPinned
             && remote == nil
             && issueLink == nil
@@ -540,7 +544,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
     private enum CodingKeys: String, CodingKey {
         // Card-level
         case id, name, projectPath, column, createdAt, updatedAt, lastActivity, lastOpenedAt
-        case manualOverrides, manuallyArchived, source, promptBody, promptImagePaths, parentCardId, modelOverride
+        case manualOverrides, manuallyArchived, source, promptBody, promptImagePaths, parentCardId, modelOverride, color
         case selfCompactContextThresholdTokens
         case isRemote, remote, isLaunching, launchedAt, sortOrder, pinnedAt, pinnedSortOrder
         case discoveredBranches, discoveredRepos, assistant, apiServiceId, headless
@@ -570,6 +574,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
         promptBody = try c.decodeIfPresent(String.self, forKey: .promptBody)
         promptImagePaths = try c.decodeIfPresent([String].self, forKey: .promptImagePaths)
         parentCardId = try c.decodeIfPresent(String.self, forKey: .parentCardId)
+        color = (try? c.decodeIfPresent(CardColor.self, forKey: .color)) ?? nil
         modelOverride = try c.decodeIfPresent(String.self, forKey: .modelOverride)
         selfCompactContextThresholdTokens = try c.decodeIfPresent(Int.self, forKey: .selfCompactContextThresholdTokens)
         isRemote = try c.decodeIfPresent(Bool.self, forKey: .isRemote) ?? false
@@ -678,6 +683,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
         try c.encodeIfPresent(promptBody, forKey: .promptBody)
         try c.encodeIfPresent(promptImagePaths, forKey: .promptImagePaths)
         try c.encodeIfPresent(parentCardId, forKey: .parentCardId)
+        try c.encodeIfPresent(color, forKey: .color)
         try c.encodeIfPresent(modelOverride, forKey: .modelOverride)
         try c.encodeIfPresent(selfCompactContextThresholdTokens, forKey: .selfCompactContextThresholdTokens)
         try c.encode(isRemote, forKey: .isRemote)
