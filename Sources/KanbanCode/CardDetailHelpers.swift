@@ -101,6 +101,7 @@ struct CardActionsMenu: View {
 
     var availableProjects: [(name: String, path: String)] = []
     var enabledAssistants: [CodingAssistant] = []
+    @Environment(\.colorProjects) private var colorProjects
 
     var body: some View {
         let catalog = CardActionCatalog(
@@ -110,6 +111,7 @@ struct CardActionsMenu: View {
             githubBaseURL: githubBaseURL,
             availableProjects: availableProjects,
             enabledAssistants: enabledAssistants,
+            colorProjects: colorProjects,
             environment: .live(for: card)
         )
         let sections = catalog.sections

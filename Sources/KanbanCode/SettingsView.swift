@@ -1672,6 +1672,7 @@ struct ProjectEditSheet: View {
     @State private var githubFilter: String
     @State private var visible: Bool
     @State private var color: CardColor?
+    @State private var badge: String
     @State private var testResultCount: Int?
     @State private var testRunning = false
     let path: String
@@ -1687,6 +1688,7 @@ struct ProjectEditSheet: View {
         self._githubFilter = State(initialValue: project.githubFilter ?? "")
         self._visible = State(initialValue: project.visible)
         self._color = State(initialValue: project.color)
+        self._badge = State(initialValue: project.badge ?? "")
         self.onSave = onSave
         self.onCancel = onCancel
     }
@@ -1706,6 +1708,7 @@ struct ProjectEditSheet: View {
                     TextField("Repo root (if different from path)", text: $repoRoot)
                         .font(.caption)
                     Toggle("Visible in project selector", isOn: $visible)
+                    TextField("Badge", text: $badge, prompt: Text("Account name"))
                     Picker("Card color", selection: $color) {
                         Text("Account default").tag(CardColor?.none)
                         ForEach(CardColor.allCases) { color in
@@ -1765,7 +1768,8 @@ struct ProjectEditSheet: View {
                         repoRoot: repoRoot.isEmpty ? nil : repoRoot,
                         visible: visible,
                         githubFilter: githubFilter.isEmpty ? nil : githubFilter,
-                        color: color
+                        color: color,
+                        badge: badge.trimmingCharacters(in: .whitespaces).isEmpty ? nil : badge.trimmingCharacters(in: .whitespaces)
                     )
                     onSave(project)
                 }

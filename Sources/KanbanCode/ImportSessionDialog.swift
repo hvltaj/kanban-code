@@ -39,12 +39,16 @@ struct ImportSessionDialog: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // A tap gesture on the rows would swallow the clicks that
+                // select them; double-click is the list's primary action.
                 List(filtered, id: \.id, selection: $selection) { session in
                     row(session)
-                        .contentShape(Rectangle())
-                        .onTapGesture(count: 2) { importNow([session.id]) }
                 }
                 .listStyle(.inset)
+                .contextMenu(forSelectionType: String.self) { _ in
+                } primaryAction: { ids in
+                    importNow(Array(ids))
+                }
             }
 
             HStack {
@@ -73,18 +77,18 @@ struct ImportSessionDialog: View {
 
     @ViewBuilder
     private func row(_ session: Session) -> some View {
-        let account = session.projectPath.flatMap { layout.account(forPath: $0) }
+        let badge = session.projectPath.flatMap { OwnerBadge.badge(forPath: $0, layout: layout, projects: projects) }
         VStack(alignment: .leading, spacing: 3) {
             Text(session.displayTitle)
                 .font(.app(.body, weight: .medium))
                 .lineLimit(1)
             HStack(spacing: 8) {
-                if let account {
-                    Text(account.name)
+                if let badge {
+                    Text(badge.name)
                         .font(.app(.caption2, weight: .semibold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
-                        .background((account.color?.tint ?? .secondary).opacity(0.2), in: Capsule())
+                        .background((badge.color?.tint ?? .secondary).opacity(0.2), in: Capsule())
                 }
                 Label(projectLabel(session.projectPath), systemImage: "folder")
                     .lineLimit(1)

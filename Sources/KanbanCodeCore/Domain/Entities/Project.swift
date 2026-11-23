@@ -11,6 +11,7 @@ public struct Project: Identifiable, Codable, Sendable, Equatable {
     public var promptTemplate: String? // Per-project template, nil = inherit global
     public var githubIssuePromptTemplate: String? // Per-project issue template, nil = inherit global
     public var color: CardColor? // Default tint of cards inside this project, nil = account default
+    public var badge: String? // Short label shown for sessions inside this project ("H"), nil = account name
 
     public init(
         path: String,
@@ -20,7 +21,8 @@ public struct Project: Identifiable, Codable, Sendable, Equatable {
         githubFilter: String? = nil,
         promptTemplate: String? = nil,
         githubIssuePromptTemplate: String? = nil,
-        color: CardColor? = nil
+        color: CardColor? = nil,
+        badge: String? = nil
     ) {
         self.path = path
         self.name = name ?? (path as NSString).lastPathComponent
@@ -30,10 +32,11 @@ public struct Project: Identifiable, Codable, Sendable, Equatable {
         self.promptTemplate = promptTemplate
         self.githubIssuePromptTemplate = githubIssuePromptTemplate
         self.color = color
+        self.badge = badge
     }
 
     private enum CodingKeys: String, CodingKey {
-        case path, name, repoRoot, visible, githubFilter, promptTemplate, githubIssuePromptTemplate, color
+        case path, name, repoRoot, visible, githubFilter, promptTemplate, githubIssuePromptTemplate, color, badge
     }
 
     public init(from decoder: Decoder) throws {
@@ -47,6 +50,7 @@ public struct Project: Identifiable, Codable, Sendable, Equatable {
         githubIssuePromptTemplate = try c.decodeIfPresent(String.self, forKey: .githubIssuePromptTemplate)
         // An unknown color reads as none rather than dropping the project.
         color = (try? c.decodeIfPresent(CardColor.self, forKey: .color)) ?? nil
+        badge = try c.decodeIfPresent(String.self, forKey: .badge)
     }
 
     /// The effective git repository root (repoRoot if set, otherwise path).
