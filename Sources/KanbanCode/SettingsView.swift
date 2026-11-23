@@ -850,6 +850,7 @@ struct GeneralSettingsView: View {
 
     @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
     @AppStorage("uiTextSize") private var uiTextSize: Int = 1
+    @AppStorage(DetailPlacement.storageKey) private var detailPlacement: DetailPlacement = .right
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = Double(TerminalCache.defaultFontSize)
     @State private var installedEditors: [EditorDiscovery.Editor] = []
     @State private var showOnboarding = false
@@ -874,6 +875,12 @@ struct GeneralSettingsView: View {
             }
 
             Section("Appearance") {
+                Picker("Session window", selection: $detailPlacement) {
+                    ForEach(DetailPlacement.allCases) { placement in
+                        Text(placement.title).tag(placement)
+                    }
+                }
+
                 Picker("UI text size", selection: $uiTextSize) {
                     Text("Small").tag(0)
                     Text("Medium").tag(1)
@@ -1664,6 +1671,7 @@ struct ProjectEditSheet: View {
     @State private var repoRoot: String
     @State private var githubFilter: String
     @State private var visible: Bool
+    @State private var color: CardColor?
     @State private var testResultCount: Int?
     @State private var testRunning = false
     let path: String
@@ -1678,6 +1686,7 @@ struct ProjectEditSheet: View {
         self._repoRoot = State(initialValue: project.repoRoot ?? "")
         self._githubFilter = State(initialValue: project.githubFilter ?? "")
         self._visible = State(initialValue: project.visible)
+        self._color = State(initialValue: project.color)
         self.onSave = onSave
         self.onCancel = onCancel
     }
@@ -1697,6 +1706,17 @@ struct ProjectEditSheet: View {
                     TextField("Repo root (if different from path)", text: $repoRoot)
                         .font(.caption)
                     Toggle("Visible in project selector", isOn: $visible)
+                    Picker("Card color", selection: $color) {
+                        Text("Account default").tag(CardColor?.none)
+                        ForEach(CardColor.allCases) { color in
+                            Label {
+                                Text(color.displayName)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(color.tint)
+                            }
+                            .tag(CardColor?.some(color))
+                        }
+                    }
                 }
 
                 Section("GitHub Issues") {
@@ -1744,7 +1764,8 @@ struct ProjectEditSheet: View {
                         name: name,
                         repoRoot: repoRoot.isEmpty ? nil : repoRoot,
                         visible: visible,
-                        githubFilter: githubFilter.isEmpty ? nil : githubFilter
+                        githubFilter: githubFilter.isEmpty ? nil : githubFilter,
+                        color: color
                     )
                     onSave(project)
                 }

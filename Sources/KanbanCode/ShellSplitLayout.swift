@@ -1,5 +1,23 @@
 import SwiftUI
 
+/// Where the selected card's detail (its Claude window) opens.
+enum DetailPlacement: String, CaseIterable, Identifiable {
+    case right, bottom
+
+    static let storageKey = "detailPlacement"
+    /// The detail's default share of the height when it opens under the board.
+    static let defaultBottomFraction = 0.6
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .right: "Right of the board"
+        case .bottom: "Under the board"
+        }
+    }
+}
+
 /// Sizes of the assistant / shell split.
 enum ShellSplit {
     static let defaultFraction = 0.35
@@ -24,6 +42,7 @@ struct ShellSplitLayout<Top: View, Bottom: View>: View {
     /// Without a bottom view the top takes the whole height; the layout
     /// stays the same so the top keeps its identity (and its terminals).
     var showsBottom = true
+    var dividerHelp = "Drag to resize the terminal"
     @ViewBuilder var top: Top
     @ViewBuilder var bottom: Bottom
 
@@ -71,6 +90,6 @@ struct ShellSplitLayout<Top: View, Bottom: View>: View {
                 }
                 .onEnded { _ in dragStartFraction = nil }
         )
-        .help("Drag to resize the terminal")
+        .help(dividerHelp)
     }
 }

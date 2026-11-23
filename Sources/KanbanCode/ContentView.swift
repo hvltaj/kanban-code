@@ -109,6 +109,8 @@ struct ContentView: View {
     @AppStorage("uiTextSize") var uiTextSize: Int = 1
     @AppStorage("detailExpanded") var detailExpandedPersisted = false
     @AppStorage("selectedCardId") var selectedCardIdPersisted = ""
+    @AppStorage(DetailPlacement.storageKey) var detailPlacement: DetailPlacement = .right
+    @AppStorage("bottomDetailFraction") var bottomDetailFraction = DetailPlacement.defaultBottomFraction
     @State var showAddFromPath = false
     @State var isDroppingFolder = false
     @State var isDroppingImage = false
@@ -733,6 +735,18 @@ struct ContentView: View {
                 } else {
                     expandedEmptyState
                 }
+            } else if detailPlacement == .bottom {
+                // Board on top, the selected card's detail under it.
+                ShellSplitLayout(
+                    fraction: $bottomDetailFraction,
+                    showsBottom: showInspector.wrappedValue,
+                    dividerHelp: "Drag to resize the session"
+                ) {
+                    boardView
+                } bottom: {
+                    inspectorContent
+                }
+                .ignoresSafeArea(edges: .top)
             } else {
                 // Normal: kanban board with inspector.
                 // When a channel/DM is selected the inspector shows chat instead of card detail.
@@ -744,6 +758,7 @@ struct ContentView: View {
                     }
             }
         }
+            .environment(\.colorProjects, store.state.configuredProjects)
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .navigationTitle("")
             .onChange(of: store.state.selectedCardId) { previousCardId, _ in
