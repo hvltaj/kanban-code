@@ -109,6 +109,8 @@ struct CardActionCatalog {
     var githubBaseURL: String?
     var availableProjects: [(name: String, path: String)] = []
     var enabledAssistants: [CodingAssistant] = []
+    /// The configured projects, for the project default of the card's color.
+    var colorProjects: [Project] = []
     let environment: CardActionEnvironment
 
     var sections: [[CardActionItem]] {
@@ -284,11 +286,12 @@ struct CardActionCatalog {
 
     private var colorItem: CardActionItem {
         let own = card.link.color
-        let accountColor = ClaudeConfigDirectories.current
-            .account(forPath: card.link.worktreeLink?.path ?? card.link.projectPath ?? "")?.color
+        var unpainted = card.link
+        unpainted.color = nil
+        let defaultColor = CardColor.effective(for: unpainted, layout: ClaudeConfigDirectories.current, projects: colorProjects)
         var children = [CardActionItem(
             id: "color.default",
-            title: accountColor.map { "Account Default (\($0.displayName))" } ?? "Account Default (None)",
+            title: defaultColor.map { "Default (\($0.displayName))" } ?? "Default (None)",
             isChecked: own == nil,
             kind: .perform { environment.setColor(card.id, nil) }
         )]
@@ -299,7 +302,7 @@ struct CardActionCatalog {
                 kind: .perform { environment.setColor(card.id, color) }
             ))
         }
-        let current = (own ?? accountColor)?.displayName ?? "None"
+        let current = (own ?? defaultColor)?.displayName ?? "None"
         return CardActionItem(
             id: "color", title: "Color · \(current)", icon: "paintpalette", paletteTitle: "Card Color",
             kind: .submenu(children)

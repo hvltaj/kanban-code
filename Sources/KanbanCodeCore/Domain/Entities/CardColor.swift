@@ -21,15 +21,44 @@ public enum CardColor: String, Codable, Sendable, CaseIterable, Identifiable {
 
     /// The color of the deepest colored project whose folder holds `path`.
     public static func projectColor(forPath path: String, projects: [Project]) -> CardColor? {
+        deepestProject(holding: path, in: projects) { $0.color != nil }?.color
+    }
+
+    /// The deepest project whose folder holds `path` among those `matching`.
+    static func deepestProject(holding path: String, in projects: [Project], matching: (Project) -> Bool) -> Project? {
         let target = (path as NSString).standardizingPath
         return projects
-            .compactMap { project -> (depth: Int, color: CardColor)? in
-                guard let color = project.color else { return nil }
+            .compactMap { project -> (depth: Int, project: Project)? in
+                guard matching(project) else { return nil }
                 let folder = ((project.path as NSString).expandingTildeInPath as NSString).standardizingPath
                 guard folder == "/" || target == folder || target.hasPrefix(folder + "/") else { return nil }
-                return (folder.count, color)
+                return (folder.count, project)
             }
             .max { $0.depth < $1.depth }?
-            .color
+            .project
+    }
+}
+
+/// The short label a session is tagged with ("VW", "H"): the badge of the
+/// deepest project holding it that has one, else the name of the Claude
+/// account claiming its folder.
+public struct OwnerBadge: Equatable, Sendable {
+    public let name: String
+    public let color: CardColor?
+
+    public init(name: String, color: CardColor?) {
+        self.name = name
+        self.color = color
+    }
+
+    public static func badge(forPath path: String, layout: ClaudeConfigLayout, projects: [Project]) -> OwnerBadge? {
+        let hasBadge: (Project) -> Bool = { !($0.badge ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+        if let project = CardColor.deepestProject(holding: path, in: projects, matching: hasBadge),
+           let name = project.badge?.trimmingCharacters(in: .whitespaces) {
+            return OwnerBadge(name: name, color: project.color ?? CardColor.projectColor(forPath: path, projects: projects)
+                ?? layout.account(forPath: path)?.color)
+        }
+        guard let account = layout.account(forPath: path) else { return nil }
+        return OwnerBadge(name: account.name, color: CardColor.projectColor(forPath: path, projects: projects) ?? account.color)
     }
 }

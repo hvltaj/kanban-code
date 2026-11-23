@@ -2380,6 +2380,7 @@ struct ContentView: View {
             showBranchInfo: true,
             availableProjects: projectList,
             enabledAssistants: assistantRegistry.available,
+            colorProjects: store.state.configuredProjects,
             environment: .live(for: card)
         )
         var cmds = catalog.paletteEntries.map { entry in

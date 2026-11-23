@@ -89,4 +89,18 @@ struct CardColorTests {
         let old = try JSONDecoder().decode(Project.self, from: Data(#"{"path":"/a/b","visible":false}"#.utf8))
         #expect(old.name == "b" && old.visible == false && old.color == nil)
     }
+
+    @Test("a session is tagged with its project's badge, else its account's name")
+    func ownerBadge() {
+        let projects = [
+            Project(path: "/home/u/repos", name: "H ★ wszystkie repo", color: .green, badge: "H"),
+            Project(path: "/home/u/repos/etf", name: "H · etf"),
+            Project(path: "/home/u/vw/repos", name: "VW ★"),
+        ]
+        #expect(OwnerBadge.badge(forPath: "/home/u/repos/etf/src", layout: layout, projects: projects) == OwnerBadge(name: "H", color: .green))
+        #expect(OwnerBadge.badge(forPath: "/home/u/vw/repos/lz", layout: layout, projects: projects) == OwnerBadge(name: "VW", color: .red))
+        #expect(OwnerBadge.badge(forPath: "/home/u/elsewhere", layout: layout, projects: projects) == nil)
+        let decoded = try? JSONDecoder().decode(Project.self, from: JSONEncoder().encode(projects[0]))
+        #expect(decoded?.badge == "H")
+    }
 }
