@@ -178,10 +178,17 @@ struct BoardView: View {
         store.dispatch(.reorderPinnedCard(cardId: cardId, targetCardId: targetCardId, above: above))
     }
 
+    private static let boardTopPadding: CGFloat = 52
+    private static let boardBottomPadding: CGFloat = 16
+
     private var boardContent: some View {
         let descendantCounts = store.state.descendantCounts
-        return ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: true) {
+        return GeometryReader { viewport in
+        ScrollViewReader { proxy in
+            // One scroll for the whole board: the columns grow with their
+            // cards and the board scrolls them together, its vertical bar at
+            // the window's right edge.
+            ScrollView([.horizontal, .vertical], showsIndicators: true) {
                 HStack(alignment: .top, spacing: 6) {
                     channelsPseudoColumn
                         .id("channels")
@@ -233,14 +240,15 @@ struct BoardView: View {
                             onMigrateAssistant: onMigrateAssistant,
                             onRefreshBacklog: column == .backlog ? onRefreshBacklog : nil,
                             onCardClicked: onCardClicked,
-                            onColumnBackgroundClick: onColumnBackgroundClick
+                            onColumnBackgroundClick: onColumnBackgroundClick,
+                            minHeight: max(viewport.size.height - Self.boardTopPadding - Self.boardBottomPadding, 0)
                         )
                         .id(column)
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 52)
-                .padding(.bottom, 16)
+                .padding(.top, Self.boardTopPadding)
+                .padding(.bottom, Self.boardBottomPadding)
             }
             .onChange(of: store.state.selectedCardId) {
                 // Scroll to the column containing the selected card
@@ -252,15 +260,16 @@ struct BoardView: View {
                     }
                     return
                 }
-                for col in store.state.visibleColumns {
-                    if store.state.cards(in: col).contains(where: { $0.id == rootId }) {
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            proxy.scrollTo(col, anchor: .center)
-                        }
-                        break
+                // Just enough scrolling, either way, to bring the card into view.
+                if store.state.visibleColumns.contains(where: { col in
+                    store.state.cards(in: col).contains(where: { $0.id == rootId })
+                }) {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(rootId)
                     }
                 }
             }
+        }
         }
         // Empty board hint
         .overlay {

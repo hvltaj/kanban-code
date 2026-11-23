@@ -59,6 +59,9 @@ struct DroppableColumnView: View {
     var onRefreshBacklog: (() -> Void)?
     var onCardClicked: (String) -> Void = { _ in }
     var onColumnBackgroundClick: (KanbanCodeColumn) -> Void = { _ in }
+    /// The height the column fills at least; the board scrolls the columns,
+    /// not each column its own cards.
+    var minHeight: CGFloat?
 
     @State private var isTargeted = false
     @State private var renamingCardId: String?
@@ -78,7 +81,7 @@ struct DroppableColumnView: View {
     }
 
     var body: some View {
-        ScrollView {
+        VStack(spacing: 0) {
             LazyVStack(spacing: 8) {
                 ForEach(cards) { card in
                     let isMergeTarget = dragState.mergeTargetId == card.id
@@ -93,6 +96,7 @@ struct DroppableColumnView: View {
                     }
 
                     cardView(for: card)
+                    .id(card.id)
                     // Merge highlight
                     .overlay(
                         RoundedRectangle(cornerRadius: 8)
@@ -158,6 +162,8 @@ struct DroppableColumnView: View {
             .padding(.top, 56) // space for the floating header
             .padding(.bottom, 8)
         }
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .top)
+        .contentShape(Rectangle())
         .coordinateSpace(name: "column_\(column.rawValue)")
         .onPreferenceChange(CardFramePreference.self) { frames in
             cardFrames = isCollectingCardFrames ? frames : [:]
