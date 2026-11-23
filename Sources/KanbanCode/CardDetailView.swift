@@ -79,6 +79,7 @@ struct CardDetailView: View {
     @AppStorage("preferChatView") private var preferChatView = false
     /// Share of the height the shell under the assistant takes.
     @AppStorage("shellSplitFraction") private var shellSplitFraction = ShellSplit.defaultFraction
+    @Environment(\.colorProjects) private var colorProjects
     /// Cards whose bottom shell this view opened itself: once per card, so
     /// closing it is respected.
     @State private var autoShellRequested: Set<String> = []
@@ -1628,6 +1629,11 @@ struct CardDetailView: View {
     }
     // MARK: - Normal Header (collapsed inspector)
 
+    /// The title bar takes the card's color, so the open project shows at a glance.
+    private var headerTint: Color {
+        card.effectiveColor(projects: colorProjects)?.tint.opacity(0.22) ?? .clear
+    }
+
     @ViewBuilder
     private var normalHeader: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1719,6 +1725,8 @@ struct CardDetailView: View {
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(headerTint)
 
         Divider()
 

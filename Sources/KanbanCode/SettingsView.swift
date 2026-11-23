@@ -1671,6 +1671,7 @@ struct ProjectEditSheet: View {
     let onSave: (Project) -> Void
     let onCancel: () -> Void
 
+    @State private var color: CardColor?
     init(project: Project, isNew: Bool = false, onSave: @escaping (Project) -> Void, onCancel: @escaping () -> Void) {
         self.path = project.path
         self.isNew = isNew
@@ -1685,6 +1686,7 @@ struct ProjectEditSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(isNew ? "Add Project" : "Edit Project")
+        self._color = State(initialValue: project.color)
                 .font(.title3)
                 .fontWeight(.semibold)
 
@@ -1704,6 +1706,17 @@ struct ProjectEditSheet: View {
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.caption, design: .monospaced))
 
+                    Picker("Card color", selection: $color) {
+                        Text("Account default").tag(CardColor?.none)
+                        ForEach(CardColor.allCases) { color in
+                            Label {
+                                Text(color.displayName)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(color.tint)
+                            }
+                            .tag(CardColor?.some(color))
+                        }
+                    }
                     Text("Uses `gh search issues` syntax — e.g.\nassignee:@me repo:org/repo is:open label:bug")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
@@ -1744,7 +1757,8 @@ struct ProjectEditSheet: View {
                         name: name,
                         repoRoot: repoRoot.isEmpty ? nil : repoRoot,
                         visible: visible,
-                        githubFilter: githubFilter.isEmpty ? nil : githubFilter
+                        githubFilter: githubFilter.isEmpty ? nil : githubFilter,
+                        color: color
                     )
                     onSave(project)
                 }

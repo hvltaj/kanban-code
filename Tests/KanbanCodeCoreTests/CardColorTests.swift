@@ -65,4 +65,28 @@ struct CardColorTests {
         #expect(!discovered.isDiscoveryOnly)
         #expect(discovered.isClaimed)
     }
+
+    @Test("a colored project wins over the account, its deepest folder wins, and the card's own color wins over both")
+    func projectColor() {
+        let projects = [
+            Project(path: "/home/u/repos", name: "hvltaj", color: .green),
+            Project(path: "/home/u/repos/special", color: .purple),
+            Project(path: "/home/u/vw/repos", name: "VW ★"),
+        ]
+        #expect(CardColor.effective(for: link("/home/u/repos/etf"), layout: layout, projects: projects) == .green)
+        #expect(CardColor.effective(for: link("/home/u/repos/special/x"), layout: layout, projects: projects) == .purple)
+        #expect(CardColor.effective(for: link("/home/u/repos-other"), layout: layout, projects: projects) == nil)
+        #expect(CardColor.effective(for: link("/home/u/vw/repos/lz"), layout: layout, projects: projects) == .red)
+        #expect(CardColor.effective(for: link("/home/u/repos/etf", color: .pink), layout: layout, projects: projects) == .pink)
+    }
+
+    @Test("a project's color is kept on disk, an unknown one reads as none, and old projects still load")
+    func projectCoding() throws {
+        let data = try JSONEncoder().encode(Project(path: "/p", name: "P", color: .green))
+        #expect(try JSONDecoder().decode(Project.self, from: data).color == .green)
+        let unknown = try JSONDecoder().decode(Project.self, from: Data(#"{"path":"/p","name":"P","visible":true,"color":"chartreuse"}"#.utf8))
+        #expect(unknown.color == nil && unknown.name == "P")
+        let old = try JSONDecoder().decode(Project.self, from: Data(#"{"path":"/a/b","visible":false}"#.utf8))
+        #expect(old.name == "b" && old.visible == false && old.color == nil)
+    }
 }

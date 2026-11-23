@@ -6,9 +6,11 @@ struct CardView: View {
     let card: KanbanCodeCard
     let isSelected: Bool
 
-    /// The card's own color, else its Claude account's default.
+    @Environment(\.colorProjects) private var colorProjects
+
+    /// The card's own color, else its project's, else its Claude account's default.
     private var cardTint: Color? {
-        CardColor.effective(for: card.link, layout: ClaudeConfigDirectories.current)?.tint
+        card.effectiveColor(projects: colorProjects)?.tint
     }
 
     private var cardBackground: Color {
