@@ -93,12 +93,26 @@ public class PseudoTerminalHelpers {
         }
 
         var master: Int32 = 0
-        
+
+        // Read before forking: the child may only make async-signal-safe calls.
+        var limit = rlimit()
+        let maxFd = getrlimit(RLIMIT_NOFILE, &limit) == 0
+            ? Int32(clamping: min(limit.rlim_cur, 65536))
+            : 10240
+
         let pid = forkpty(&master, nil, nil, &desiredWindowSize)
         if pid < 0 {
             return nil
         }
         if pid == 0 {
+            // Keep only the pty (0-2). Anything else the parent had open, such
+            // as the write end of a pipe another thread is reading to EOF,
+            // would otherwise stay open for as long as this child lives.
+            var fd: Int32 = 3
+            while fd < maxFd {
+                close(fd)
+                fd += 1
+            }
             if let cCurrentDirectory {
                 _ = chdir(cCurrentDirectory)
             }

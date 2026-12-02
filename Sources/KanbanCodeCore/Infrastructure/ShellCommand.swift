@@ -64,12 +64,19 @@ public enum ShellCommand {
     /// The login-shell environment every subprocess of the app gets.
     public static var loginEnvironment: [String: String] { userEnvironment }
 
-    /// Background queue for blocking process I/O — never touches the main thread.
-    private static let processQueue = DispatchQueue(label: "kanban.shell", qos: .userInitiated, attributes: .concurrent)
-
-    /// Separate from `processQueue` so pipe readers can never be starved by the
-    /// waiters they are supposed to release.
-    private static let drainQueue = DispatchQueue(label: "kanban.shell.drain", qos: .userInitiated, attributes: .concurrent)
+    /// Runs blocking process I/O on a thread of its own, never on GCD's worker
+    /// pool. A waiter parked on a worker until its pipe readers finish, with
+    /// the readers queued on GCD too, let a burst of calls fill the whole pool
+    /// with waiters: the readers never got a thread and every call sat out its
+    /// timeout, starving everything else that needs a worker (terminal pty
+    /// reads among them). Separate queues don't help, they share the pool.
+    private static func onOwnThread(_ work: @escaping @Sendable () -> Void) {
+        let thread = Thread(block: work)
+        thread.name = "kanban.shell"
+        thread.qualityOfService = .userInitiated
+        thread.stackSize = 512 * 1024
+        thread.start()
+    }
 
     /// Collects a pipe's bytes from a reader thread for the waiter to pick up.
     private final class OutputBuffer: @unchecked Sendable {
@@ -101,7 +108,7 @@ public enum ShellCommand {
     ) async throws -> Result {
         let env = environment ?? userEnvironment
         return try await withCheckedThrowingContinuation { continuation in
-            processQueue.async {
+            onOwnThread {
                 #if os(Linux)
                 do {
                     continuation.resume(returning: try LinuxSpawn.run(
@@ -173,7 +180,7 @@ public enum ShellCommand {
                 let drained = DispatchGroup()
                 for (pipe, buffer) in [(stdoutPipe, stdoutBuffer), (stderrPipe, stderrBuffer)] {
                     drained.enter()
-                    drainQueue.async {
+                    onOwnThread {
                         // The timeout path closes these handles while this
                         // reader can still be blocked on them: a timed-out
                         // child's own children keep the write end open past
