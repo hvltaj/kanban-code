@@ -23,20 +23,18 @@ final class BatchedTerminalView: LocalProcessTerminalView {
     private var lastPendingDataWarningAt: CFTimeInterval = 0
 
     // Strategy: for small interactive responses (typing, cursor moves), render
-    // immediately. For heavy streaming (Claude output), batch and drop frames.
+    // immediately. For heavy streaming (Claude output), batch until it pauses.
+    // Every byte is fed: tmux sends only what changed on screen, not whole
+    // repaints, so a skipped chunk leaves stale lines behind (scrolling Claude
+    // Code's full screen left old text around its prompt). Feeding is cheap;
+    // drawing is throttled to the display separately.
     private static let batchDelay: DispatchTimeInterval = .milliseconds(32)  // 2 frames
     private static let chunkSize = 16 * 1024
     private static let maxBlockSeconds: Double = 0.008  // 8ms budget
 
-    // Keep the last 32KB — enough for a full screen repaint with escape sequences.
-    private static let keepBytes = 32 * 1024
-
-    /// Hard caps on the pending buffer, enforced at append time. Normal mode
-    /// tail-drops to `keepBytes` at flush, but nothing bounds the buffer
-    /// between flushes; passthrough (copy-mode) has no drop at all, so a
-    /// process flooding output while the user sits in copy-mode would grow
-    /// the buffer without limit. Beyond the cap the oldest bytes go — tmux
-    /// repaints the current screen state, so nothing is lost visually.
+    /// Hard caps on the pending buffer, enforced at append time, so a process
+    /// flooding output can't grow it without limit. Only a runaway flood gets
+    /// here; beyond the cap the oldest bytes go.
     private static let normalMaxPendingBytes = 4 * 1024 * 1024
     private static let passthroughMaxPendingBytes = 64 * 1024 * 1024
 
@@ -47,12 +45,12 @@ final class BatchedTerminalView: LocalProcessTerminalView {
     private var pendingOffset = 0
     private var scheduledFlushTime: UInt64 = 0
 
-    /// When true, disables aggressive frame dropping (copy-mode, interactive scrolling).
+    /// When true, flushes after a shorter wait and raises the hard cap
+    /// (copy-mode, interactive scrolling).
     var passthroughMode = false
 
-    /// Never drops output. Set for programs that redraw only what changed
-    /// (rush), where a dropped byte stays on screen as a broken line.
-    /// tmux repaints the whole screen, so its terminals can skip frames.
+    /// Draws each chunk as it arrives instead of batching. Set for programs
+    /// that pace their own frames (rush).
     var lossless = false
 
     private var dropsFrames: Bool { !passthroughMode && !lossless }
@@ -161,21 +159,6 @@ final class BatchedTerminalView: LocalProcessTerminalView {
             pendingOffset = 0
             flushScheduled = false
             return
-        }
-
-        // In normal mode, skip to the tail — only the final screen state matters.
-        // In passthrough mode (copy-mode), render everything for smooth scrolling.
-        let backlog = pendingData.count - pendingOffset
-        if dropsFrames && backlog > Self.keepBytes {
-            var cutPoint = pendingData.count - Self.keepBytes
-            let scanLimit = min(cutPoint + 1024, pendingData.count)
-            while cutPoint < scanLimit && pendingData[cutPoint] != 0x0A { cutPoint += 1 }
-            if cutPoint < scanLimit { cutPoint += 1 }
-            if cutPoint > pendingOffset {
-                statsDropCount += 1
-                statsDropBytes += cutPoint - pendingOffset
-                pendingOffset = cutPoint
-            }
         }
 
         statsFlushCount += 1
