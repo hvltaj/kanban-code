@@ -173,4 +173,31 @@ struct ShellCommandDescriptorTests {
             }
             .count
     }
+
+    /// Each call used to park a GCD worker waiting for its two pipe readers,
+    /// which were queued on GCD too. A burst of calls (a reconcile pass over
+    /// many repos at launch) filled the whole pool with waiters, the readers
+    /// never got a thread, and every call sat out its 300s timeout. Terminal
+    /// pty reads, which also need a worker, starved with them: new terminals
+    /// stayed blank for minutes. Kept in this suite so the burst's pipes don't
+    /// skew the descriptor counts of the tests above.
+    @Test("a burst of more calls than GCD has workers still finishes promptly")
+    func burstFinishes() async throws {
+        let count = 150
+        let start = Date()
+        let outputs = try await withThrowingTaskGroup(of: String.self) { group in
+            for i in 0..<count {
+                group.addTask {
+                    try await ShellCommand.run(
+                        "/bin/sh", arguments: ["-c", "sleep 0.2; echo \(i)"], timeout: 20
+                    ).stdout
+                }
+            }
+            var all: [String] = []
+            for try await output in group { all.append(output) }
+            return all
+        }
+        #expect(Set(outputs) == Set((0..<count).map(String.init)))
+        #expect(Date().timeIntervalSince(start) < 10)
+    }
 }
