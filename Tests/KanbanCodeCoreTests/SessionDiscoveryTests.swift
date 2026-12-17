@@ -85,6 +85,39 @@ struct SessionDiscoveryTests {
         #expect(sessions.isEmpty)
     }
 
+    @Test("A session scanned before its first message shows up once the message is appended")
+    func sessionFoundAfterFirstMessageAppended() async throws {
+        let dir = try makeTempDir()
+        defer { cleanup(dir) }
+
+        let projectDir = (dir as NSString).appendingPathComponent("-Users-test-fresh")
+        try FileManager.default.createDirectory(atPath: projectDir, withIntermediateDirectories: true)
+
+        // Claude creates the transcript with metadata lines first; a scan can
+        // land before the first prompt is written.
+        let jsonlPath = (projectDir as NSString).appendingPathComponent("fresh-sess.jsonl")
+        try (#"{"type":"mode","mode":"normal","sessionId":"fresh-sess"}"# + "\n")
+            .write(toFile: jsonlPath, atomically: false, encoding: .utf8)
+        // A whole-second mtime survives being set again below unchanged.
+        let dirMtime = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: dirMtime], ofItemAtPath: projectDir)
+
+        let discovery = ClaudeCodeSessionDiscovery(claudeDir: dir)
+        #expect(try await discovery.discoverSessions().isEmpty)
+
+        // Appending changes the file, not the directory it lives in.
+        let handle = try #require(FileHandle(forWritingAtPath: jsonlPath))
+        handle.seekToEndOfFile()
+        handle.write(Data((#"{"type":"user","sessionId":"fresh-sess","message":{"content":"Hello"},"cwd":"/test"}"# + "\n").utf8))
+        try handle.close()
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(5)], ofItemAtPath: jsonlPath)
+        try FileManager.default.setAttributes([.modificationDate: dirMtime], ofItemAtPath: projectDir)
+
+        let sessions = try await discovery.discoverSessions()
+        #expect(sessions.map(\.id) == ["fresh-sess"])
+    }
+
     @Test("Empty directory returns empty")
     func emptyDir() async throws {
         let dir = try makeTempDir()

@@ -7,7 +7,8 @@ import Foundation
 ///
 /// Caching strategy: keeps the full result from the last scan. On subsequent
 /// scans, only re-processes project directories whose own mtime changed (i.e.
-/// files were added/removed/renamed). Within unchanged directories, per-file
+/// files were added/removed/renamed) or that hold a transcript with no
+/// messages yet. Within re-processed directories, per-file
 /// mtime checks skip re-parsing unchanged .jsonl files.
 public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Sendable {
     private let projectsDirectories: @Sendable () -> [String]
@@ -25,6 +26,11 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
     /// Headless sessions whose project is excluded, by directory: never
     /// read again, whatever their mtime, until the exclusions change.
     private var dirSkippedIds: [String: Set<String>] = [:]
+    /// Transcripts that held no messages yet when last read, by directory.
+    /// Claude creates the file before writing the first prompt, and later
+    /// appends change the file but not the directory, so the directory's
+    /// mtime alone would leave the session hidden for good.
+    private var dirUnreadyIds: [String: Set<String>] = [:]
     private var headlessExclusion: PathExclusion = .none
 
     /// `claudeDir` scans that one projects folder; nil scans the projects
@@ -48,6 +54,7 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
         // back, and cached ones a new entry excludes go.
         dirMtimes = [:]
         dirSkippedIds = [:]
+        dirUnreadyIds = [:]
         for (id, session) in cachedSessions where isExcludedHeadless(session) {
             cachedSessions.removeValue(forKey: id)
         }
@@ -105,8 +112,9 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
                 // Check directory mtime — skip entirely if unchanged
                 let dirAttrs = try? fileManager.attributesOfItem(atPath: dirPath)
                 let dirMtime = dirAttrs?[.modificationDate] as? Date
-                if let cached = dirMtimes[dirPath], dirMtime == cached {
-                    continue // No files added/removed in this directory
+                if let cached = dirMtimes[dirPath], dirMtime == cached,
+                   dirUnreadyIds[dirPath] == nil {
+                    continue // No files added/removed, none waiting for a first message
                 }
                 dirMtimes[dirPath] = dirMtime
 
@@ -219,6 +227,11 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
                     }
                 }
                 dirSessionIds[dirPath] = dirSessions
+                let unready = dirSessions.subtracting(skipped).filter { id in
+                    guard let session = cachedSessions[id] else { return true }
+                    return session.messageCount == 0
+                }
+                dirUnreadyIds[dirPath] = unready.isEmpty ? nil : unready
                 skipped.formIntersection(dirSessions)
                 dirSkippedIds[dirPath] = skipped.isEmpty ? nil : skipped
             }
@@ -229,6 +242,7 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
         for removedDir in Set(dirMtimes.keys).union(dirSessionIds.keys).subtracting(seenDirs) {
             dirMtimes.removeValue(forKey: removedDir)
             dirSkippedIds.removeValue(forKey: removedDir)
+            dirUnreadyIds.removeValue(forKey: removedDir)
             if let ids = dirSessionIds.removeValue(forKey: removedDir) {
                 for id in ids { evict(id, ifStoredIn: removedDir) }
             }
