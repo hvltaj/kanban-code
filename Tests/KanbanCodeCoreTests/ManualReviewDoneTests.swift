@@ -96,3 +96,44 @@ struct SettleManualColumnTests {
         #expect(!link.manualOverrides.column)
     }
 }
+
+@Suite("A new prompt takes a card out of In Review and Done")
+struct UserPromptedTests {
+    @Test("a prompt takes a dragged card out of In Review and Done")
+    @MainActor
+    func promptLifts() {
+        for column in [KanbanCodeColumn.inReview, .done] {
+            var state = AppState()
+            state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .waiting, source: .manual,
+                                         sessionLink: SessionLink(sessionId: "s1"))
+            _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: column))
+            let effects = Reducer.reduce(state: &state, action: .userPrompted(sessionId: "s1"))
+            let link = state.links["card_1"]!
+            #expect(!effects.isEmpty)
+            #expect(!link.manualOverrides.column)
+            #expect(link.column == .inProgress)
+            #expect(AssignColumn.assign(link: link, activityState: .needsAttention) == .waiting)
+        }
+    }
+
+    @Test("a prompt leaves other placements and unknown sessions alone")
+    @MainActor
+    func promptIgnoresOthers() {
+        for column in [KanbanCodeColumn.backlog, .waiting] {
+            var state = AppState()
+            state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inProgress, source: .manual,
+                                         sessionLink: SessionLink(sessionId: "s1"))
+            _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: column))
+            let before = state.links["card_1"]!
+            _ = Reducer.reduce(state: &state, action: .userPrompted(sessionId: "s1"))
+            #expect(state.links["card_1"]! == before)
+        }
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inProgress, source: .manual,
+                                     sessionLink: SessionLink(sessionId: "s1"))
+        _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: .done))
+        let before = state.links["card_1"]!
+        #expect(Reducer.reduce(state: &state, action: .userPrompted(sessionId: "nope")).isEmpty)
+        #expect(state.links["card_1"]! == before)
+    }
+}

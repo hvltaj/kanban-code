@@ -815,6 +815,8 @@ public enum Action: Sendable {
 
     // Background reconciliation
     case reconciled(ReconciliationResult)
+    /// The user sent a prompt in this Claude session (UserPromptSubmit hook).
+    case userPrompted(sessionId: String)
     /// Fast tmux liveness pass: clears links whose tmux sessions no longer
     /// exist (e.g. after a reboot) without waiting for a full reconcile.
     case tmuxLivenessScanned(live: Set<String>)
@@ -1077,11 +1079,21 @@ public enum Effect: Sendable {
 public enum Reducer {
     /// Whether a card keeps the column the user dragged it to, given what
     /// discovery found. Backlog is sticky: the user parked the card. In
-    /// Review and Done are sticky until Claude works on the card again: a
-    /// pull request Kanban cannot see (Bitbucket) gives no other signal, and
-    /// the session's idle activity must not send it back to Waiting. Any
+    /// Review and Done are sticky until the user moves the card or sends it
+    /// a new prompt (see `liftReviewDonePlacement`): Claude working on it, or
+    /// its idle activity, does not send it back. Any
     /// other placement gives way once there is definitive activity data or
     /// the card's terminal is gone.
+    /// A new prompt from the user takes a card the user put in In Review or
+    /// Done back into play. Returns whether the link changed.
+    static func liftReviewDonePlacement(_ link: inout Link) -> Bool {
+        guard link.manualOverrides.column, link.column == .inReview || link.column == .done else { return false }
+        link.manualOverrides.column = false
+        link.column = .inProgress
+        link.updatedAt = .now
+        return true
+    }
+
     static func settleManualColumn(_ link: inout Link, activity: ActivityState?, hasLiveTmux: Bool) {
         guard link.manualOverrides.column, link.column != .backlog else { return }
         let deadTmux = link.tmuxLink != nil && !hasLiveTmux
@@ -2155,6 +2167,14 @@ public enum Reducer {
             link.manualOverrides.prLink = false
             link.updatedAt = .now
             state.links[cardId] = link
+            return [.upsertLink(link)]
+
+        case .userPrompted(let sessionId):
+            guard let cardId = state.links.first(where: { $0.value.sessionLink?.sessionId == sessionId })?.key,
+                  var link = state.links[cardId],
+                  liftReviewDonePlacement(&link) else { return [] }
+            state.links[cardId] = link
+            KanbanCodeLog.info("store", "Prompt took card \(cardId.prefix(12)) out of In Review/Done")
             return [.upsertLink(link)]
 
         case .markPRMerged(let cardId, let prNumber):

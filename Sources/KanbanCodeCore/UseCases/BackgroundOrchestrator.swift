@@ -312,6 +312,10 @@ public final class BackgroundOrchestrator: @unchecked Sendable {
                 case "UserPromptSubmit":
                     KanbanCodeLog.info("notify", "UserPromptSubmit for session \(event.sessionId.prefix(8)) at \(event.timestamp)")
                     await notificationDedup.recordPrompt(sessionId: event.sessionId, at: event.timestamp)
+                    // A new prompt takes the card out of In Review or Done.
+                    if let dispatch {
+                        await dispatch(.userPrompted(sessionId: event.sessionId))
+                    }
                     if let onAttentionHook = self.onAttentionHook {
                         await onAttentionHook(event)
                     }
