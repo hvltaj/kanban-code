@@ -34,6 +34,34 @@ struct ClaudeAccountLaunchPreambleTests {
         #expect(launch.preamble(shell: "/bin/zsh") == "unset CLAUDE_CONFIG_DIR && source ~/.zshrc.vw")
     }
 
+    @Test("a resume outside the account's projects does not run its command")
+    func resumeElsewhere() throws {
+        let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("preamble-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        for folder in [".claude", ".claude-ov"] {
+            let transcript = root + "/\(folder)/projects/-p/\(folder).jsonl"
+            try FileManager.default.createDirectory(
+                atPath: (transcript as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: transcript, contents: Data())
+        }
+        let layout = ClaudeConfigLayout(home: root, accounts: [
+            ClaudeAccount(name: "OV", configDirectory: root + "/.claude-ov", projectPaths: [root + "/ov"],
+                          launchPreamble: "source ~/.zshrc.ov"),
+            ClaudeAccount(name: "VW", configDirectory: root + "/.claude", projectPaths: [root + "/vw"],
+                          launchPreamble: "source ~/.zshrc.vw"),
+        ])
+        func resume(_ folder: String, in project: String) -> String? {
+            ClaudeAccountLaunch.forResume(
+                assistant: .claude, isLocal: true, sessionId: folder,
+                sessionPath: root + "/\(folder)/projects/-p/\(folder).jsonl",
+                projectPath: root + project, layout: layout).preamble(shell: "/bin/zsh")
+        }
+        #expect(resume(".claude", in: "/repos/ranger") == "unset CLAUDE_CONFIG_DIR")
+        #expect(resume(".claude", in: "/vw/lz") == "unset CLAUDE_CONFIG_DIR && source ~/.zshrc.vw")
+        #expect(resume(".claude-ov", in: "/repos/ranger") == nil)
+        #expect(resume(".claude-ov", in: "/ov/koa") == "source ~/.zshrc.ov")
+    }
+
     @Test("a resume runs the command of the account whose folder holds the transcript")
     func resume() throws {
         let root = (NSTemporaryDirectory() as NSString).appendingPathComponent("preamble-\(UUID().uuidString)")
@@ -43,12 +71,12 @@ struct ClaudeAccountLaunchPreambleTests {
             atPath: (transcript as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         FileManager.default.createFile(atPath: transcript, contents: Data())
         let layout = ClaudeConfigLayout(home: root, accounts: [
-            ClaudeAccount(name: "OV", configDirectory: root + "/.claude-ov", projectPaths: [],
+            ClaudeAccount(name: "OV", configDirectory: root + "/.claude-ov", projectPaths: [root + "/ov"],
                           launchPreamble: "source ~/.zshrc.ov"),
         ])
         let launch = ClaudeAccountLaunch.forResume(
             assistant: .claude, isLocal: true, sessionId: "abc", sessionPath: transcript,
-            projectPath: "/elsewhere", layout: layout)
+            projectPath: root + "/ov/koa", layout: layout)
         #expect(launch.preamble(shell: nil) == "source ~/.zshrc.ov")
     }
 

@@ -7,7 +7,8 @@ import Foundation
 ///   folder. A folder no account claims is left to the shell (direnv, the
 ///   login environment), as before accounts existed.
 /// - A resume runs with the folder its transcript is in: `claude --resume`
-///   finds a session only there.
+///   finds a session only there. The account's launch command runs only
+///   when the project folder is one of that account's.
 /// - `~/.claude` is reached by unsetting `CLAUDE_CONFIG_DIR` (`preamble`),
 ///   never by setting it (see `ClaudeConfigLayout.launchEnvironment`).
 public struct ClaudeAccountLaunch: Sendable, Equatable {
@@ -31,12 +32,18 @@ public struct ClaudeAccountLaunch: Sendable, Equatable {
         self.accountPreamble = accountPreamble
     }
 
-    init(directory: String, layout: ClaudeConfigLayout) {
+    /// The account's launch command runs only when `projectPath` is in one
+    /// of that account's project folders: a session resumed from a shared
+    /// config folder (`~/.claude`) in a folder the account does not claim
+    /// must not get that client's credentials.
+    init(directory: String, layout: ClaudeConfigLayout, projectPath: String) {
         let environment = layout.launchEnvironment(directory: directory)
+        let account = layout.account(forDirectory: directory)
+        let owns = account != nil && layout.account(forPath: projectPath)?.id == account?.id
         self.init(
             directory: directory, environment: environment,
             unsetsConfigDirectory: environment.isEmpty && !layout.isStandardOnly,
-            accountPreamble: layout.account(forDirectory: directory)?.launchPreamble)
+            accountPreamble: owns ? account?.launchPreamble : nil)
     }
 
     /// A new session of `assistant` in `projectPath`.
@@ -45,7 +52,7 @@ public struct ClaudeAccountLaunch: Sendable, Equatable {
     ) -> ClaudeAccountLaunch {
         guard assistant == .claude, isLocal,
               let account = layout.account(forPath: projectPath) else { return .shellDecides }
-        return ClaudeAccountLaunch(directory: account.configDirectory, layout: layout)
+        return ClaudeAccountLaunch(directory: account.configDirectory, layout: layout, projectPath: projectPath)
     }
 
     /// A resume of `sessionId`, whose transcript was last seen at
@@ -56,7 +63,7 @@ public struct ClaudeAccountLaunch: Sendable, Equatable {
     ) -> ClaudeAccountLaunch {
         guard assistant == .claude, isLocal else { return .shellDecides }
         if let directory = transcriptDirectory(sessionId: sessionId, sessionPath: sessionPath, layout: layout) {
-            return ClaudeAccountLaunch(directory: directory, layout: layout)
+            return ClaudeAccountLaunch(directory: directory, layout: layout, projectPath: projectPath)
         }
         return forNewSession(assistant: assistant, isLocal: isLocal, projectPath: projectPath, layout: layout)
     }
