@@ -1085,9 +1085,10 @@ public enum Reducer {
     static func settleManualColumn(_ link: inout Link, activity: ActivityState?, hasLiveTmux: Bool) {
         guard link.manualOverrides.column, link.column != .backlog else { return }
         let deadTmux = link.tmuxLink != nil && !hasLiveTmux
+        // In Review and Done are the user's call: only a drag, launch or
+        // resume moves the card out, not Claude working on it again.
         if link.column == .inReview || link.column == .done {
             if deadTmux { link.tmuxLink = nil }
-            if activity == .activelyWorking { link.manualOverrides.column = false }
             return
         }
         if activity != nil && activity != .stale {

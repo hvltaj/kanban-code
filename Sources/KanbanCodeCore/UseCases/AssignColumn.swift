@@ -43,6 +43,14 @@ public enum AssignColumn {
             return .allSessions
         }
 
+        // A card the user put in In Review or Done stays there, also while
+        // Claude works on it again; only a drag, launch or resume moves it.
+        // Merged pull requests still carry it on from In Review to Done.
+        if link.manualOverrides.column && !link.manuallyArchived {
+            if link.column == .done { return .done }
+            if link.column == .inReview { return allPRsDone ? .done : .inReview }
+        }
+
         // Actively working always shows in progress unless the archive guard
         // above proved there is no live work signal.
         if activityState == .activelyWorking {

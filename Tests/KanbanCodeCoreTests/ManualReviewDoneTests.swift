@@ -14,11 +14,11 @@ struct ManualReviewDoneTests {
             _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: target))
             let link = state.links["card_1"]!
             #expect(link.column == target)
-            for activity in [ActivityState.needsAttention, .idleWaiting, .ended, .stale] {
+            // Only the user moves it out again, also while Claude works on it.
+            for activity in [ActivityState.activelyWorking, .needsAttention, .idleWaiting, .ended, .stale] {
                 #expect(AssignColumn.assign(link: link, activityState: activity) == target)
+                #expect(AssignColumn.assign(link: link, activityState: activity, hasLiveSession: true) == target)
             }
-            // Claude working on it again pulls it back to In Progress.
-            #expect(AssignColumn.assign(link: link, activityState: .activelyWorking, hasLiveSession: true) == .inProgress)
         }
     }
 }
@@ -44,11 +44,18 @@ struct SettleManualColumnTests {
         }
     }
 
-    @Test("Claude working on the card again lifts the placement")
-    func workLifts() {
-        var link = dragged(to: .inReview)
-        Reducer.settleManualColumn(&link, activity: .activelyWorking, hasLiveTmux: true)
-        #expect(!link.manualOverrides.column)
+    @Test("Claude working on the card again keeps the placement, before and after the turn")
+    func workKeepsPlacement() {
+        for column in [KanbanCodeColumn.inReview, .done] {
+            var link = dragged(to: column)
+            Reducer.settleManualColumn(&link, activity: .activelyWorking, hasLiveTmux: true)
+            #expect(link.manualOverrides.column)
+            UpdateCardColumn.update(link: &link, activityState: .activelyWorking, hasWorktree: true, hasLiveSession: true)
+            #expect(link.column == column)
+            Reducer.settleManualColumn(&link, activity: .needsAttention, hasLiveTmux: true)
+            UpdateCardColumn.update(link: &link, activityState: .needsAttention, hasWorktree: true, hasLiveSession: true)
+            #expect(link.column == column)
+        }
     }
 
     @Test("a gone terminal is dropped, the placement stays")

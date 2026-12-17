@@ -5,9 +5,9 @@ import Foundation
 @Suite("AssignColumn")
 struct AssignColumnTests {
 
-    @Test("Actively working overrides manual column")
+    @Test("Actively working overrides a manual Waiting")
     func activelyWorkingOverridesManual() {
-        var link = Link(column: .done, sessionLink: SessionLink(sessionId: "s1"))
+        var link = Link(column: .waiting, sessionLink: SessionLink(sessionId: "s1"))
         link.manualOverrides.column = true
         let col = AssignColumn.assign(link: link, activityState: .activelyWorking)
         #expect(col == .inProgress)

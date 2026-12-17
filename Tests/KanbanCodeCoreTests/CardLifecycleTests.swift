@@ -70,9 +70,9 @@ struct CardLifecycleTests {
         #expect(link.column == .done)
     }
 
-    @Test("Actively working overrides manual column to inProgress")
+    @Test("Actively working overrides a manual Waiting to inProgress")
     func activelyWorkingOverridesManual() {
-        var link = Link(column: .done, sessionLink: SessionLink(sessionId: "s1"))
+        var link = Link(column: .waiting, sessionLink: SessionLink(sessionId: "s1"))
         link.manualOverrides.column = true
         UpdateCardColumn.update(link: &link, activityState: .activelyWorking, hasWorktree: true, hasLiveSession: true)
         #expect(link.column == .inProgress)
