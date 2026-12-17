@@ -21,6 +21,29 @@ struct ManualReviewDoneTests {
             }
         }
     }
+
+    @Test("merged PRs leave a dragged In Review card in In Review")
+    @MainActor
+    func reviewStaysWithMergedPRs() {
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .waiting, source: .manual)
+        _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: .inReview))
+        let link = state.links["card_1"]!
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .inReview)
+    }
+
+    @Test("merging a PR from the app puts the card in Done as the user's placement")
+    @MainActor
+    func mergeFromAppIsManual() {
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inReview, source: .manual,
+                                     prLinks: [PRLink(number: 7, status: .approved)])
+        _ = Reducer.reduce(state: &state, action: .markPRMerged(cardId: "card_1", prNumber: 7))
+        let link = state.links["card_1"]!
+        #expect(link.column == .done)
+        #expect(link.manualOverrides.column)
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .done)
+    }
 }
 
 @Suite("Reconcile keeps a manual In Review or Done")

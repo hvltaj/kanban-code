@@ -2162,7 +2162,9 @@ public enum Reducer {
             if let idx = link.prLinks.firstIndex(where: { $0.number == prNumber }) {
                 link.prLinks[idx].status = .merged
             }
+            // Merging from the app is the user's call, like a drag to Done.
             link.column = .done
+            link.manualOverrides.column = true
             link.updatedAt = .now
             state.links[cardId] = link
             return [.upsertLink(link)]

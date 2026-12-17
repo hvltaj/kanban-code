@@ -19,7 +19,7 @@ struct CardLifecycleTests {
         #expect(link.column == .waiting)
     }
 
-    @Test("PR exists + idle → inReview")
+    @Test("An open PR does not move an idle card to In Review")
     func prIdleToInReview() {
         var link = Link(
             column: .inProgress,
@@ -28,21 +28,22 @@ struct CardLifecycleTests {
             prLinks: [PRLink(number: 42, url: "https://github.com/test/pr/42", status: .approved)]
         )
         UpdateCardColumn.update(link: &link, activityState: .idleWaiting, hasWorktree: true, hasLiveSession: true)
-        #expect(link.column == .inReview)
+        // Only the user moves a card to In Review.
+        #expect(link.column == .waiting)
     }
 
-    @Test("All PRs merged → done")
+    @Test("All PRs merged do not move a card to Done")
     func prMergedToDone() {
         var link = Link(
             column: .inReview,
             sessionLink: SessionLink(sessionId: "s1"),
             prLinks: [PRLink(number: 42, status: .merged)]
         )
-        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: false, hasLiveSession: false)
-        #expect(link.column == .done)
+        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: true, hasLiveSession: false)
+        #expect(link.column == .waiting)
     }
 
-    @Test("Partial PR merge keeps card in review")
+    @Test("A partial PR merge does not keep a card in review")
     func partialPRMerge() {
         var link = Link(
             column: .inReview,
@@ -52,11 +53,11 @@ struct CardLifecycleTests {
                 PRLink(number: 43, status: .approved),
             ]
         )
-        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: false, hasLiveSession: false)
-        #expect(link.column == .inReview)
+        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: true, hasLiveSession: false)
+        #expect(link.column == .waiting)
     }
 
-    @Test("All PRs merged/closed → done")
+    @Test("All PRs merged or closed do not move a card to Done")
     func allPRsDone() {
         var link = Link(
             column: .inReview,
@@ -66,8 +67,8 @@ struct CardLifecycleTests {
                 PRLink(number: 43, status: .closed),
             ]
         )
-        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: false, hasLiveSession: false)
-        #expect(link.column == .done)
+        UpdateCardColumn.update(link: &link, activityState: .ended, hasWorktree: true, hasLiveSession: false)
+        #expect(link.column == .waiting)
     }
 
     @Test("Actively working overrides a manual Waiting to inProgress")

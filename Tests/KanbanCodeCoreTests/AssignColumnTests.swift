@@ -84,25 +84,18 @@ struct AssignColumnTests {
         #expect(col == .allSessions)
     }
 
-    @Test("All PRs merged → done")
+    @Test("Merged PRs do not move a card to Done")
     func allPRsDone() {
         let link = Link(sessionLink: SessionLink(sessionId: "s1"), prLinks: [PRLink(number: 1, status: .merged)])
-        let col = AssignColumn.assign(link: link, hasPR: true, allPRsDone: true)
-        #expect(col == .done)
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .waiting)
     }
 
-    @Test("PR exists + idle → inReview")
-    func prExistsIdle() {
+    @Test("An open PR does not move an idle card to In Review")
+    func openPRIdle() {
         let link = Link(sessionLink: SessionLink(sessionId: "s1"))
-        let col = AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true)
-        #expect(col == .inReview)
-    }
-
-    @Test("PR exists + needsAttention → inReview (skips waiting for review workflow)")
-    func prExistsNeedsAttention() {
-        let link = Link(sessionLink: SessionLink(sessionId: "s1"))
-        let col = AssignColumn.assign(link: link, activityState: .needsAttention, hasPR: true)
-        #expect(col == .inReview)
+        for state in [ActivityState.idleWaiting, .needsAttention] {
+            #expect(AssignColumn.assign(link: link, activityState: state, hasPR: true) == .waiting)
+        }
     }
 
     @Test("PR exists + actively working → inProgress (not inReview)")

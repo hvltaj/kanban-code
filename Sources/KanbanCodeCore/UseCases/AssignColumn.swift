@@ -2,9 +2,13 @@ import Foundation
 
 /// Determines which Kanban column a link should be in based on its state.
 /// Respects manual overrides — if the user dragged a card to a column, keep it there.
+/// In Review and Done are the user's columns: only a drag puts a card there,
+/// never a pull request, and a new prompt from the user takes it out again.
 public enum AssignColumn {
 
     /// Assign a column to a link based on current state signals.
+    /// `hasPR` and `allPRsDone` no longer decide the column; they are kept so
+    /// callers need not change.
     /// `hasLiveSession` is whether one of the card's tmux sessions is running
     /// right now — the only signal strong enough to pull an archived card back.
     public static func assign(
@@ -44,11 +48,11 @@ public enum AssignColumn {
         }
 
         // A card the user put in In Review or Done stays there, also while
-        // Claude works on it again; only a drag, launch or resume moves it.
-        // Merged pull requests still carry it on from In Review to Done.
-        if link.manualOverrides.column && !link.manuallyArchived {
-            if link.column == .done { return .done }
-            if link.column == .inReview { return allPRsDone ? .done : .inReview }
+        // Claude works on it again; only a drag, launch, resume or a new
+        // prompt from the user moves it.
+        if link.manualOverrides.column && !link.manuallyArchived
+            && (link.column == .done || link.column == .inReview) {
+            return link.column
         }
 
         // Actively working always shows in progress unless the archive guard
@@ -62,21 +66,9 @@ public enum AssignColumn {
             return .allSessions
         }
 
-        // Terminal PR state
-        if allPRsDone {
-            return .done
-        }
-
         // Manual drag override (non-terminal)
         if link.manualOverrides.column {
             return link.column
-        }
-
-        // PR exists and session not actively working → inReview
-        // This skips Waiting when addressing review feedback: Claude stops → goes directly to In Review
-        if hasPR, let state = activityState,
-           state == .needsAttention || state == .idleWaiting || state == .ended || state == .stale {
-            return .inReview
         }
 
         // Activity-based assignment
