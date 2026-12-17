@@ -30,12 +30,16 @@ public actor CoordinationStore {
     /// actor-isolated API remains the source of truth for normal reads/writes.
     public static func readLinksSnapshot(basePath: String? = nil) -> [Link] {
         let base = basePath ?? (NSHomeDirectory() as NSString).appendingPathComponent(".kanban-code")
+        return readContainerSnapshot(basePath: base)?.links ?? []
+    }
+
+    private static func readContainerSnapshot(basePath base: String) -> LinksContainer? {
         let filePath = (base as NSString).appendingPathComponent("links.json")
-        guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)) else { return [] }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)) else { return nil }
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return (try? decoder.decode(LinksContainer.self, from: data).links) ?? []
+        return try? decoder.decode(LinksContainer.self, from: data)
     }
 
     /// Clear killed tmux associations synchronously during app termination.
@@ -49,7 +53,10 @@ public actor CoordinationStore {
         guard !sessionNames.isEmpty else { return }
         let base = basePath ?? (NSHomeDirectory() as NSString).appendingPathComponent(".kanban-code")
         let filePath = (base as NSString).appendingPathComponent("links.json")
-        var links = readLinksSnapshot(basePath: base)
+        // Keep the column rules version the file had: this path does not
+        // migrate, so it must not mark the file as migrated either.
+        let read = readContainerSnapshot(basePath: base)
+        var links = read?.links ?? []
         var changed = false
 
         for index in links.indices {
@@ -75,7 +82,7 @@ public actor CoordinationStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(LinksContainer(links: links)) else { return }
+        guard let data = try? encoder.encode(LinksContainer(links: links, columnRules: read?.columnRules)) else { return }
 
         guard (try? FileManager.default.createDirectory(atPath: base, withIntermediateDirectories: true)) != nil
         else { return }
@@ -99,7 +106,14 @@ public actor CoordinationStore {
             let report = PromptTrimReport()
             decoder.userInfo[PromptTrimReport.userInfoKey] = report
             defer { decoder.userInfo[PromptTrimReport.userInfoKey] = nil }
-            let container = try decoder.decode(LinksContainer.self, from: data)
+            var container = try decoder.decode(LinksContainer.self, from: data)
+            if (container.columnRules ?? 1) < LinksContainer.currentColumnRules {
+                var links = container.links
+                let kept = LinksContainer.keepReviewDoneAsManual(&links)
+                container = LinksContainer(links: links)
+                try? writeLinks(links)
+                KanbanCodeLog.info("store", "Kept \(kept) In Review/Done cards as manual placements")
+            }
             if report.count > 0 {
                 // Prompt bodies were shortened to previews: keep the old
                 // file aside and write the short one once.
@@ -277,4 +291,27 @@ public actor CoordinationStore {
 
 private struct LinksContainer: Codable {
     let links: [Link]
+    /// Version of the column rules the links were last written under; nil
+    /// in files from before it was recorded.
+    var columnRules: Int?
+
+    /// Since version 2 only the user puts cards in In Review and Done.
+    static let currentColumnRules = 2
+
+    init(links: [Link], columnRules: Int? = LinksContainer.currentColumnRules) {
+        self.links = links
+        self.columnRules = columnRules
+    }
+
+    /// Cards that reached In Review or Done under the old rules keep their
+    /// place as if the user had put them there. Returns how many changed.
+    static func keepReviewDoneAsManual(_ links: inout [Link]) -> Int {
+        var count = 0
+        for i in links.indices where !links[i].manualOverrides.column
+            && (links[i].column == .inReview || links[i].column == .done) {
+            links[i].manualOverrides.column = true
+            count += 1
+        }
+        return count
+    }
 }

@@ -21,6 +21,29 @@ struct ManualReviewDoneTests {
             }
         }
     }
+
+    @Test("merged PRs leave a dragged In Review card in In Review")
+    @MainActor
+    func reviewStaysWithMergedPRs() {
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .waiting, source: .manual)
+        _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: .inReview))
+        let link = state.links["card_1"]!
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .inReview)
+    }
+
+    @Test("merging a PR from the app puts the card in Done as the user's placement")
+    @MainActor
+    func mergeFromAppIsManual() {
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inReview, source: .manual,
+                                     prLinks: [PRLink(number: 7, status: .approved)])
+        _ = Reducer.reduce(state: &state, action: .markPRMerged(cardId: "card_1", prNumber: 7))
+        let link = state.links["card_1"]!
+        #expect(link.column == .done)
+        #expect(link.manualOverrides.column)
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .done)
+    }
 }
 
 @Suite("Reconcile keeps a manual In Review or Done")
@@ -71,5 +94,46 @@ struct SettleManualColumnTests {
         var link = dragged(to: .waiting)
         Reducer.settleManualColumn(&link, activity: .needsAttention, hasLiveTmux: true)
         #expect(!link.manualOverrides.column)
+    }
+}
+
+@Suite("A new prompt takes a card out of In Review and Done")
+struct UserPromptedTests {
+    @Test("a prompt takes a dragged card out of In Review and Done")
+    @MainActor
+    func promptLifts() {
+        for column in [KanbanCodeColumn.inReview, .done] {
+            var state = AppState()
+            state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .waiting, source: .manual,
+                                         sessionLink: SessionLink(sessionId: "s1"))
+            _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: column))
+            let effects = Reducer.reduce(state: &state, action: .userPrompted(sessionId: "s1"))
+            let link = state.links["card_1"]!
+            #expect(!effects.isEmpty)
+            #expect(!link.manualOverrides.column)
+            #expect(link.column == .inProgress)
+            #expect(AssignColumn.assign(link: link, activityState: .needsAttention) == .waiting)
+        }
+    }
+
+    @Test("a prompt leaves other placements and unknown sessions alone")
+    @MainActor
+    func promptIgnoresOthers() {
+        for column in [KanbanCodeColumn.backlog, .waiting] {
+            var state = AppState()
+            state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inProgress, source: .manual,
+                                         sessionLink: SessionLink(sessionId: "s1"))
+            _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: column))
+            let before = state.links["card_1"]!
+            _ = Reducer.reduce(state: &state, action: .userPrompted(sessionId: "s1"))
+            #expect(state.links["card_1"]! == before)
+        }
+        var state = AppState()
+        state.links["card_1"] = Link(id: "card_1", projectPath: "/p", column: .inProgress, source: .manual,
+                                     sessionLink: SessionLink(sessionId: "s1"))
+        _ = Reducer.reduce(state: &state, action: .moveCard(cardId: "card_1", to: .done))
+        let before = state.links["card_1"]!
+        #expect(Reducer.reduce(state: &state, action: .userPrompted(sessionId: "nope")).isEmpty)
+        #expect(state.links["card_1"]! == before)
     }
 }
