@@ -31,6 +31,8 @@ public struct Settings: Codable, Sendable {
     /// Maps `CodingAssistant.rawValue` → what keeps the main session of a
     /// card running. Missing means tmux.
     public var assistantRuntimes: [String: SessionRuntime]
+    /// Maps `CodingAssistant.rawValue` → default CLI model id passed via `--model`.
+    public var assistantDefaultModels: [String: String]
     public var remoteControl: RemoteControlSettings
     /// Other masters this one syncs cards with (Settings > Peers).
     public var peers: [PeerConfig]
@@ -62,6 +64,7 @@ public struct Settings: Codable, Sendable {
         subagents: SubagentSettings = SubagentSettings(),
         assistantCommands: [String: AssistantCommandTemplate] = [:],
         assistantRuntimes: [String: SessionRuntime] = [:],
+        assistantDefaultModels: [String: String] = [:],
         remoteControl: RemoteControlSettings = RemoteControlSettings(),
         peers: [PeerConfig] = [],
         claudeAccounts: [ClaudeAccount] = [],
@@ -87,6 +90,7 @@ public struct Settings: Codable, Sendable {
         self.subagents = subagents
         self.assistantCommands = assistantCommands
         self.assistantRuntimes = assistantRuntimes
+        self.assistantDefaultModels = assistantDefaultModels
         self.remoteControl = remoteControl
         self.peers = peers
         self.claudeAccounts = claudeAccounts
@@ -98,7 +102,7 @@ public struct Settings: Codable, Sendable {
         case promptTemplate, githubIssuePromptTemplate, columnOrder, hasCompletedOnboarding, defaultAssistant
         case enabledAssistants
         case apiServices, defaultAPIServiceIds
-        case selfCompact, subagents, assistantCommands, assistantRuntimes, remoteControl, peers
+        case selfCompact, subagents, assistantCommands, assistantRuntimes, assistantDefaultModels, remoteControl, peers
         case claudeAccounts, claudeMachineLoginDirectory
         case skill // backward-compat: old name for promptTemplate
     }
@@ -159,6 +163,7 @@ public struct Settings: Codable, Sendable {
         } else {
             assistantRuntimes = [:]
         }
+        assistantDefaultModels = (try? container.decodeIfPresent([String: String].self, forKey: .assistantDefaultModels)) ?? [:]
         remoteControl = (try? container.decodeIfPresent(RemoteControlSettings.self, forKey: .remoteControl)) ?? RemoteControlSettings()
         peers = (try? container.decodeIfPresent([PeerConfig].self, forKey: .peers)) ?? []
         // One account that does not decode is dropped, not the others.
@@ -195,6 +200,9 @@ public struct Settings: Codable, Sendable {
         if !assistantRuntimes.isEmpty {
             try container.encode(assistantRuntimes.mapValues(\.rawValue), forKey: .assistantRuntimes)
         }
+        if !assistantDefaultModels.isEmpty {
+            try container.encode(assistantDefaultModels, forKey: .assistantDefaultModels)
+        }
         try container.encode(remoteControl, forKey: .remoteControl)
         if !peers.isEmpty {
             try container.encode(peers, forKey: .peers)
@@ -214,6 +222,15 @@ public struct Settings: Codable, Sendable {
     public func runtime(for assistant: CodingAssistant) -> SessionRuntime {
         guard assistant == .claude else { return .tmux }
         return assistantRuntimes[assistant.rawValue] ?? .tmux
+    }
+
+    /// Default CLI model id for the assistant (e.g. `gemini-helium-medium` for Gemini/agy).
+    public func defaultModel(for assistant: CodingAssistant) -> String? {
+        if let configured = assistantDefaultModels[assistant.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !configured.isEmpty {
+            return configured
+        }
+        return assistant.defaultModel
     }
 
     public func commandTemplate(for assistant: CodingAssistant, remote: Bool) -> String? {

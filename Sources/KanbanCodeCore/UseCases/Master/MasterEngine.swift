@@ -348,6 +348,7 @@ public final class MasterEngine {
                     )
                 }
 
+                let resolvedModelOverride = effectiveModelOverride ?? settings?.defaultModel(for: assistant)
                 let tmuxName = try await launcher.launch(
                     sessionName: predictedTmuxName,
                     projectPath: launchPath,
@@ -362,7 +363,7 @@ public final class MasterEngine {
                         preamble, claudeAccount.preamble(shell: claudeAccount.unsetsConfigDirectory ? await platform.paneShell() : nil)),
                     assistant: assistant,
                     service: resolvedService,
-                    modelOverride: effectiveModelOverride
+                    modelOverride: resolvedModelOverride
                 )
                 KanbanCodeLog.info("launch", "Tmux session created: \(tmuxName)")
                 if let preparation = boxdPreparation, let boxdSupervisor {
@@ -378,9 +379,14 @@ public final class MasterEngine {
                 // Send images + prompt via send-keys after assistant is ready.
                 // Once tmux exists, prompt delivery is best-effort: a readiness
                 // timeout must not turn a live Codex session into a failed launch.
+                // Assistants using `-i` (agy / gemini) already received the prompt
+                // at launch, so skip send-keys to avoid double delivery.
+                let promptPassedAtLaunch = assistant.supportsInitialPromptFlag
+                    && (commandOverride?.isEmpty ?? true)
+                    && !prompt.isEmpty
                 var promptDeliveryError: String?
                 var assistantReady = false
-                if !prompt.isEmpty || !images.isEmpty {
+                if !promptPassedAtLaunch && (!prompt.isEmpty || !images.isEmpty) {
                     do {
                         let imageSender = ImageSender(tmux: tmux)
                         try await imageSender.waitForReady(sessionName: tmuxName, assistant: assistant)

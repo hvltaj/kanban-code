@@ -54,7 +54,7 @@ public enum DependencyChecker {
     public static func checkAll(settingsStore: SettingsStore) async -> Status {
         async let claude = ShellCommand.isAvailable("claude")
         async let agy = ShellCommand.isAvailable("agy")
-        async let gemini = ShellCommand.isAvailable("gemini")
+        async let gemini = ShellCommand.isAvailable(CodingAssistant.gemini.cliCommand)
         async let codex = ShellCommand.isAvailable("codex")
         async let pandoc = ShellCommand.isAvailable("pandoc")
         async let wkhtmltoimage = ShellCommand.isAvailable("wkhtmltoimage")

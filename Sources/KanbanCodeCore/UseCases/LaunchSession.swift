@@ -30,12 +30,15 @@ public final class LaunchSession: SessionLauncher, @unchecked Sendable {
             // User provided a custom command — use it as-is
             cmd = commandOverride
         } else {
-            // Build the CLI command (prompt is sent via send-keys after assistant is ready)
+            // Build the CLI command. Assistants with `supportsInitialPromptFlag` (agy)
+            // receive the initial prompt via `-i` directly at startup.
+            let resolvedModel = modelOverride ?? assistant.defaultModel
             var built = assistant.launchCommand(
                 skipPermissions: skipPermissions,
                 worktreeName: worktreeName,
                 service: service,
-                modelOverride: modelOverride
+                modelOverride: resolvedModel,
+                prompt: prompt.isEmpty ? nil : prompt
             )
 
             // The user's template wraps the assistant command, and the env

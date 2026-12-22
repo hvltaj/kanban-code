@@ -57,7 +57,7 @@ struct LaunchSessionMultiAssistantTests {
 
     // MARK: - Launch with Gemini
 
-    @Test("Launch with Gemini uses 'gemini' command")
+    @Test("Launch with Gemini uses 'agy' command, default helium model, and -i prompt")
     func launchGemini() async throws {
         let mock = RecordingTmux()
         let launcher = LaunchSession(tmux: mock)
@@ -73,10 +73,69 @@ struct LaunchSessionMultiAssistantTests {
         )
 
         let cmd = mock.lastCommand ?? ""
-        #expect(cmd.contains("gemini"))
-        #expect(cmd.contains("--yolo"))
+        #expect(cmd.contains("agy --model gemini-helium-medium --dangerously-skip-permissions -i 'fix bug'"))
+        #expect(!cmd.contains("--yolo"))
         #expect(!cmd.contains("claude"))
-        #expect(!cmd.contains("--dangerously-skip-permissions"))
+    }
+
+    @Test("Launch with Gemini passes multiline prompt with special characters safely via -i")
+    func launchGeminiSpecialPrompt() async throws {
+        let mock = RecordingTmux()
+        let launcher = LaunchSession(tmux: mock)
+        let prompt = "Line 1: check 'single'\nLine 2: check \"double\" and $HOME"
+
+        _ = try await launcher.launch(
+            sessionName: "test",
+            projectPath: "/tmp/project",
+            prompt: prompt,
+            worktreeName: nil,
+            shellOverride: nil,
+            skipPermissions: true,
+            assistant: .gemini
+        )
+
+        let cmd = mock.lastCommand ?? ""
+        #expect(cmd.contains("-i 'Line 1: check '\\''single'\\''\nLine 2: check \"double\" and $HOME'"))
+    }
+
+    @Test("Launch with agy uses default helium model and respects modelOverride")
+    func launchAgyModelOverride() async throws {
+        let mock = RecordingTmux()
+        let launcher = LaunchSession(tmux: mock)
+
+        _ = try await launcher.launch(
+            sessionName: "test",
+            projectPath: "/tmp/project",
+            prompt: "ship it",
+            worktreeName: nil,
+            shellOverride: nil,
+            skipPermissions: true,
+            assistant: .agy,
+            modelOverride: "gemini-4-neon-high"
+        )
+
+        let cmd = mock.lastCommand ?? ""
+        #expect(cmd.contains("agy --model gemini-4-neon-high --dangerously-skip-permissions -i 'ship it'"))
+    }
+
+    @Test("Launch with Gemini and empty prompt omits -i flag")
+    func launchGeminiEmptyPrompt() async throws {
+        let mock = RecordingTmux()
+        let launcher = LaunchSession(tmux: mock)
+
+        _ = try await launcher.launch(
+            sessionName: "test",
+            projectPath: "/tmp/project",
+            prompt: "",
+            worktreeName: nil,
+            shellOverride: nil,
+            skipPermissions: true,
+            assistant: .gemini
+        )
+
+        let cmd = mock.lastCommand ?? ""
+        #expect(cmd.contains("agy --model gemini-helium-medium --dangerously-skip-permissions"))
+        #expect(!cmd.contains(" -i "))
     }
 
     @Test("Launch with Gemini skips worktree even when provided")
@@ -183,7 +242,7 @@ struct LaunchSessionMultiAssistantTests {
         #expect(cmd.contains("--dangerously-skip-permissions"))
     }
 
-    @Test("Resume with Gemini uses gemini command and prefix")
+    @Test("Resume with Gemini uses agy command and prefix")
     func resumeGemini() async throws {
         let mock = RecordingTmux()
         let launcher = LaunchSession(tmux: mock)
@@ -196,11 +255,12 @@ struct LaunchSessionMultiAssistantTests {
             assistant: .gemini
         )
 
-        #expect(sessionName == "gemini-sess_xyz")
+        #expect(sessionName == "agy-sess_xyz")
         let cmd = mock.lastCommand ?? ""
-        #expect(cmd.contains("gemini"))
+        #expect(cmd.contains("agy"))
         #expect(cmd.contains("--resume sess_xyz12345-rest"))
-        #expect(cmd.contains("--yolo"))
+        #expect(cmd.contains("--dangerously-skip-permissions"))
+        #expect(!cmd.contains("--yolo"))
     }
 
     @Test("Resume with Codex uses resume subcommand and prefix")
@@ -239,8 +299,9 @@ struct LaunchSessionMultiAssistantTests {
         )
 
         let cmd = mock.lastCommand ?? ""
+        #expect(!cmd.contains("--dangerously-skip-permissions"))
         #expect(!cmd.contains("--yolo"))
-        #expect(cmd.contains("gemini"))
+        #expect(cmd.contains("agy"))
         #expect(cmd.contains("--resume"))
     }
 
@@ -263,7 +324,7 @@ struct LaunchSessionMultiAssistantTests {
 
         let cmd = mock.lastCommand ?? ""
         #expect(cmd.contains("SHELL=~/.kanban-code/remote/zsh"))
-        #expect(cmd.contains("gemini"))
+        #expect(cmd.contains("agy"))
     }
 
     // MARK: - Command override

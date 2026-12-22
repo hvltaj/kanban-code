@@ -430,4 +430,47 @@ struct SettingsStoreTests {
         #expect(settings.github.defaultFilter == "assignee:@me is:open")
         #expect(settings.sessionTimeout.activeThresholdMinutes == 1440)
     }
+
+    // MARK: - Default assistant models
+
+    @Test("Old settings JSON without assistantDefaultModels defaults Gemini and agy to gemini-helium-medium")
+    func backwardCompatNoAssistantDefaultModels() async throws {
+        let dir = try makeTempDir()
+        defer { cleanup(dir) }
+
+        let json = """
+        {
+          "enabledAssistants": ["claude", "gemini"],
+          "projects": [{ "path": "/x", "name": "x", "visible": true }]
+        }
+        """
+        let path = (dir as NSString).appendingPathComponent("settings.json")
+        try json.write(toFile: path, atomically: true, encoding: .utf8)
+
+        let settings = try await SettingsStore(basePath: dir).read()
+        #expect(settings.assistantDefaultModels.isEmpty)
+        #expect(settings.defaultModel(for: .gemini) == "gemini-helium-medium")
+        #expect(settings.defaultModel(for: .agy) == "gemini-helium-medium")
+        #expect(settings.defaultModel(for: .claude) == nil)
+        #expect(settings.defaultModel(for: .codex) == nil)
+    }
+
+    @Test("assistantDefaultModels round-trips through SettingsStore")
+    func assistantDefaultModelsRoundTrip() async throws {
+        let dir = try makeTempDir()
+        defer { cleanup(dir) }
+        let store = SettingsStore(basePath: dir)
+
+        var settings = Settings()
+        settings.assistantDefaultModels = [
+            "gemini": "gemini-4-neon-high",
+            "agy": "gemini-4-carbon-medium",
+        ]
+        try await store.write(settings)
+
+        let read = try await store.read()
+        #expect(read.defaultModel(for: .gemini) == "gemini-4-neon-high")
+        #expect(read.defaultModel(for: .agy) == "gemini-4-carbon-medium")
+        #expect(read.defaultModel(for: .claude) == nil)
+    }
 }

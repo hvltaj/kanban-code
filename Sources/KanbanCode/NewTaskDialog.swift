@@ -443,10 +443,13 @@ struct NewTaskDialog: View {
         }
 
         let service = selectedServiceId.flatMap { id in apiServices.first { $0.id == id } }
+        let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let launchCmd = selectedAssistant.launchCommand(
             skipPermissions: dangerouslySkipPermissions,
             worktreeName: worktreeName,
-            service: service
+            service: service,
+            modelOverride: settings.defaultModel(for: selectedAssistant),
+            prompt: selectedAssistant.supportsInitialPromptFlag && !trimmedPrompt.isEmpty ? prompt : nil
         )
         let template = settings.commandTemplate(for: selectedAssistant, remote: effectiveRunRemotely)
         parts.append(CodingAssistant.applyCommandTemplate(launchCmd, template: template))

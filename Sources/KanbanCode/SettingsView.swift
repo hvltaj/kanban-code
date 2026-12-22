@@ -253,6 +253,7 @@ struct AssistantsSettingsView: View {
     @State private var defaultAPIServiceIds: [String: String] = [:]
     @State private var serviceSheetRequest: ServiceSheetRequest? = nil
     @State private var assistantCommands: [String: AssistantCommandTemplate] = [:]
+    @State private var assistantDefaultModels: [String: String] = [:]
     @State private var commandsLoaded = false
     @State private var commandsSaveTask: Task<Void, Never>?
     @State private var savedCommands: [String: AssistantCommandTemplate] = [:]
@@ -391,6 +392,9 @@ struct AssistantsSettingsView: View {
                     .foregroundStyle(.blue)
 
                     launchCommandRows(for: assistant)
+                    if assistant.usesAgyCLI {
+                        defaultModelRows(for: assistant)
+                    }
                     if assistant == .claude {
                         runtimeRows
                         remoteLoginRows
@@ -449,6 +453,56 @@ struct AssistantsSettingsView: View {
             TextField("Remote launch command", text: remoteCommandBinding(for: assistant))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.caption, design: .monospaced))
+        }
+    }
+
+    // MARK: - Default model
+
+    @ViewBuilder
+    private func defaultModelRows(for assistant: CodingAssistant) -> some View {
+        let selected = assistantDefaultModels[assistant.rawValue] ?? assistant.defaultModel ?? ""
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Default model", selection: defaultModelBinding(for: assistant)) {
+                ForEach(assistant.availableModels) { model in
+                    Text(model.displayName).tag(model.id)
+                }
+                if !selected.isEmpty && !assistant.availableModels.contains(where: { $0.id == selected }) {
+                    Text(selected).tag(selected)
+                }
+            }
+            Text("Passed as `--model \(selected)` when launching a new task with `\(assistant.cliCommand)`.")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func defaultModelBinding(for assistant: CodingAssistant) -> Binding<String> {
+        Binding(
+            get: {
+                assistantDefaultModels[assistant.rawValue]
+                    ?? assistant.defaultModel
+                    ?? ""
+            },
+            set: { newValue in
+                assistantDefaultModels[assistant.rawValue] = newValue
+                saveDefaultModel(newValue, for: assistant)
+            }
+        )
+    }
+
+    private func saveDefaultModel(_ model: String, for assistant: CodingAssistant) {
+        guard commandsLoaded else { return }
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            var settings = (try? await settingsStore.read()) ?? Settings()
+            if trimmed.isEmpty {
+                settings.assistantDefaultModels.removeValue(forKey: assistant.rawValue)
+            } else {
+                settings.assistantDefaultModels[assistant.rawValue] = trimmed
+            }
+            try? await settingsStore.write(settings)
+            NotificationCenter.default.post(name: .kanbanCodeSettingsChanged, object: nil)
         }
     }
 
@@ -591,6 +645,7 @@ struct AssistantsSettingsView: View {
         defaultAPIServiceIds = settings.defaultAPIServiceIds
         assistantCommands = settings.assistantCommands
         savedCommands = settings.assistantCommands
+        assistantDefaultModels = settings.assistantDefaultModels
         remoteClaudeToken = settings.boxd?.claudeOAuthToken ?? ""
         claudeRuntime = settings.runtime(for: .claude)
         commandsLoaded = true

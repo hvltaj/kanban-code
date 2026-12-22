@@ -1,11 +1,52 @@
 import Foundation
 
+/// Selectable CLI model option for an assistant (e.g. `agy models`).
+public struct AssistantModelOption: Identifiable, Sendable, Equatable {
+    public let id: String
+    public let displayName: String
+
+    public init(id: String, displayName: String) {
+        self.id = id
+        self.displayName = displayName
+    }
+}
+
 /// Supported coding assistants that can be managed by Kanban Code.
 public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     case claude
     case agy
     case gemini
     case codex
+
+    /// Default CLI model for Gemini / Antigravity sessions (`agy`).
+    public static let defaultGeminiModel = "gemini-helium-medium"
+
+    /// Models returned by `agy models`.
+    public static let agyModels: [AssistantModelOption] = [
+        AssistantModelOption(id: "gemini-helium-low", displayName: "Gemini Helium (Low)"),
+        AssistantModelOption(id: "gemini-helium-medium", displayName: "Gemini Helium (Medium)"),
+        AssistantModelOption(id: "gemini-helium-high", displayName: "Gemini Helium (High)"),
+        AssistantModelOption(id: "gemini-helium-xhigh", displayName: "Gemini Helium (XHigh)"),
+        AssistantModelOption(id: "gemini-4-neon-low", displayName: "Gemini Neon (Low)"),
+        AssistantModelOption(id: "gemini-4-neon-medium", displayName: "Gemini Neon (Medium)"),
+        AssistantModelOption(id: "gemini-4-neon-high", displayName: "Gemini Neon (High)"),
+        AssistantModelOption(id: "gemini-4-neon-xhigh", displayName: "Gemini Neon (XHigh)"),
+        AssistantModelOption(id: "gemini-4-carbon-low", displayName: "Gemini Carbon (Low)"),
+        AssistantModelOption(id: "gemini-4-carbon-medium", displayName: "Gemini Carbon (Medium)"),
+        AssistantModelOption(id: "gemini-4-carbon-high", displayName: "Gemini Carbon (High)"),
+        AssistantModelOption(id: "gemini-4-hydrogen-low", displayName: "Gemini Hydrogen (Low)"),
+        AssistantModelOption(id: "gemini-4-hydrogen-medium", displayName: "Gemini Hydrogen (Medium)"),
+        AssistantModelOption(id: "gemini-4-hydrogen-high", displayName: "Gemini Hydrogen (High)"),
+        AssistantModelOption(id: "gemini-4-hydrogen-xhigh", displayName: "Gemini Hydrogen (XHigh)"),
+        AssistantModelOption(id: "gemini-pro-orchestrator-neon", displayName: "Orchestrator (Neon)"),
+        AssistantModelOption(id: "gemini-pro-orchestrator", displayName: "Orchestrator (Carbon)"),
+        AssistantModelOption(id: "claude-opus-5-5-low", displayName: "Claude Opus 5.5 (Low)"),
+        AssistantModelOption(id: "claude-opus-5-5-medium", displayName: "Claude Opus 5.5 (Medium)"),
+        AssistantModelOption(id: "claude-opus-5-5-high", displayName: "Claude Opus 5.5 (High)"),
+        AssistantModelOption(id: "claude-sonnet-5-5-low", displayName: "Claude Sonnet 5.5 (Low)"),
+        AssistantModelOption(id: "claude-sonnet-5-5-medium", displayName: "Claude Sonnet 5.5 (Medium)"),
+        AssistantModelOption(id: "claude-sonnet-5-5-high", displayName: "Claude Sonnet 5.5 (High)"),
+    ]
 
     public var displayName: String {
         switch self {
@@ -16,11 +57,34 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// True when this assistant launches through the `agy` CLI.
+    public var usesAgyCLI: Bool {
+        switch self {
+        case .agy, .gemini: true
+        case .claude, .codex: false
+        }
+    }
+
+    /// True when the initial prompt should be passed directly at launch via `-i`
+    /// rather than typed into the TUI afterwards via tmux send-keys/paste.
+    public var supportsInitialPromptFlag: Bool {
+        usesAgyCLI
+    }
+
+    /// Default CLI model passed via `--model` when no override is configured.
+    public var defaultModel: String? {
+        usesAgyCLI ? Self.defaultGeminiModel : nil
+    }
+
+    /// Known CLI models for this assistant.
+    public var availableModels: [AssistantModelOption] {
+        usesAgyCLI ? Self.agyModels : []
+    }
+
     public var cliCommand: String {
         switch self {
         case .claude: "claude"
-        case .agy: "agy"
-        case .gemini: "gemini"
+        case .agy, .gemini: "agy"
         case .codex: "codex"
         }
     }
@@ -38,8 +102,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     /// CLI flag to auto-approve all tool calls.
     public var autoApproveFlag: String {
         switch self {
-        case .claude, .agy: "--dangerously-skip-permissions"
-        case .gemini: "--yolo"
+        case .claude, .agy, .gemini: "--dangerously-skip-permissions"
         case .codex: "--dangerously-bypass-approvals-and-sandbox"
         }
     }
@@ -211,7 +274,8 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
         skipPermissions: Bool,
         worktreeName: String?,
         service: APIService? = nil,
-        modelOverride: String? = nil
+        modelOverride: String? = nil,
+        prompt: String? = nil
     ) -> String {
         var prefix: [String] = []
         if let launcher = service?.launcherPrefix { prefix.append(contentsOf: launcher.split(separator: " ").map(String.init)) }
@@ -225,6 +289,9 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
         flags.append(contentsOf: interactiveLaunchFlags)
         if supportsWorktree, let worktreeName {
             flags += worktreeName.isEmpty ? ["--worktree"] : ["--worktree", worktreeName]
+        }
+        if supportsInitialPromptFlag, let prompt, !prompt.isEmpty {
+            flags += ["-i", shellEscapeCommandArgument(prompt)]
         }
 
         let needsServiceSeparator = service?.launcherPrefix != nil

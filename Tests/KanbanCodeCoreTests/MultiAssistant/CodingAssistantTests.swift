@@ -29,9 +29,9 @@ struct CodingAssistantTests {
         #expect(CodingAssistant.claude.cliCommand == "claude")
     }
 
-    @Test("Gemini CLI command")
+    @Test("Gemini CLI command launches agy")
     func geminiCliCommand() {
-        #expect(CodingAssistant.gemini.cliCommand == "gemini")
+        #expect(CodingAssistant.gemini.cliCommand == "agy")
     }
 
     @Test("Codex CLI command")
@@ -63,9 +63,9 @@ struct CodingAssistantTests {
         #expect(CodingAssistant.claude.autoApproveFlag == "--dangerously-skip-permissions")
     }
 
-    @Test("Gemini auto-approve flag")
+    @Test("Gemini auto-approve flag matches agy CLI")
     func geminiAutoApproveFlag() {
-        #expect(CodingAssistant.gemini.autoApproveFlag == "--yolo")
+        #expect(CodingAssistant.gemini.autoApproveFlag == "--dangerously-skip-permissions")
     }
 
     @Test("Codex auto-approve flag")
@@ -393,5 +393,45 @@ struct CodingAssistantTests {
         #expect(CodingAssistant.agy.autoApproveFlag == "--dangerously-skip-permissions")
         #expect(CodingAssistant.agy.resumeFlag == "--resume")
         #expect(CodingAssistant.agy.configDirName == ".gemini/antigravity-cli")
+    }
+
+    @Test("Gemini and agy share agy CLI, helium default model, and -i prompt flag")
+    func agyAndGeminiLaunchCommand() {
+        for assistant in [CodingAssistant.gemini, CodingAssistant.agy] {
+            #expect(assistant.usesAgyCLI)
+            #expect(assistant.supportsInitialPromptFlag)
+            #expect(assistant.defaultModel == "gemini-helium-medium")
+            #expect(assistant.availableModels.contains { $0.id == "gemini-helium-medium" })
+
+            let cmd = assistant.launchCommand(
+                skipPermissions: true,
+                worktreeName: "ignored",
+                modelOverride: "gemini-helium-medium",
+                prompt: "Fix bug\nCheck 'quotes' and \"double\""
+            )
+            #expect(cmd == "agy --model gemini-helium-medium --dangerously-skip-permissions -i 'Fix bug\nCheck '\\''quotes'\\'' and \"double\"'")
+        }
+    }
+
+    @Test("Claude and Codex do not pass prompt via -i")
+    func claudeAndCodexIgnorePromptFlag() {
+        #expect(!CodingAssistant.claude.supportsInitialPromptFlag)
+        #expect(!CodingAssistant.codex.supportsInitialPromptFlag)
+        #expect(CodingAssistant.claude.defaultModel == nil)
+        #expect(CodingAssistant.codex.defaultModel == nil)
+
+        let claudeCmd = CodingAssistant.claude.launchCommand(
+            skipPermissions: true,
+            worktreeName: nil,
+            prompt: "hello"
+        )
+        #expect(claudeCmd == "claude --dangerously-skip-permissions")
+
+        let codexCmd = CodingAssistant.codex.launchCommand(
+            skipPermissions: true,
+            worktreeName: nil,
+            prompt: "hello"
+        )
+        #expect(!codexCmd.contains("-i"))
     }
 }

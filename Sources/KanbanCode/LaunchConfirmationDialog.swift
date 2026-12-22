@@ -417,6 +417,7 @@ struct LaunchConfirmationDialog: View {
 
         let template = settings.commandTemplate(for: assistant, remote: effectiveRunRemotely)
         let service = selectedServiceId.flatMap { id in apiServices.first { $0.id == id } }
+        let effectiveModel = modelOverride ?? settings.defaultModel(for: assistant)
         if isResume, let sid = sessionId {
             let resumeCmd = assistant.resumeCommand(
                 sessionId: sid,
@@ -436,11 +437,13 @@ struct LaunchConfirmationDialog: View {
             } else {
                 effectiveWorktreeName = nil
             }
+            let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
             let launchCmd = assistant.launchCommand(
                 skipPermissions: dangerouslySkipPermissions,
                 worktreeName: effectiveWorktreeName,
                 service: service,
-                modelOverride: modelOverride
+                modelOverride: effectiveModel,
+                prompt: assistant.supportsInitialPromptFlag && !trimmedPrompt.isEmpty ? prompt : nil
             )
             parts.append(CodingAssistant.applyCommandTemplate(launchCmd, template: template))
         }
