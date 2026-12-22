@@ -41,7 +41,7 @@ public enum ConversationMarkdownExporter {
             for turn in try await CodexSessionParser.readTurns(from: sessionPath) {
                 if let section = section(for: turn, assistant: assistant) { write(section) }
             }
-        case .gemini:
+        case .agy, .gemini:
             for turn in try await sessionStore.readTranscript(sessionPath: sessionPath) {
                 if let section = section(for: turn, assistant: assistant) { write(section) }
             }

@@ -1571,8 +1571,18 @@ struct ProjectsSettingsView: View {
     private func projectRow(_ project: Project) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(project.name)
-                    .fontWeight(.medium)
+                HStack(spacing: 6) {
+                    Text(project.name)
+                        .fontWeight(.medium)
+                    if let assistant = project.defaultAssistant {
+                        Text(assistant.displayName)
+                            .font(.caption2)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(.quaternary, in: Capsule())
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 Text(project.path)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -1673,6 +1683,7 @@ struct ProjectEditSheet: View {
     @State private var visible: Bool
     @State private var color: CardColor?
     @State private var badge: String
+    @State private var defaultAssistant: CodingAssistant?
     @State private var testResultCount: Int?
     @State private var testRunning = false
     let path: String
@@ -1689,6 +1700,7 @@ struct ProjectEditSheet: View {
         self._visible = State(initialValue: project.visible)
         self._color = State(initialValue: project.color)
         self._badge = State(initialValue: project.badge ?? "")
+        self._defaultAssistant = State(initialValue: project.defaultAssistant)
         self.onSave = onSave
         self.onCancel = onCancel
     }
@@ -1709,6 +1721,12 @@ struct ProjectEditSheet: View {
                         .font(.caption)
                     Toggle("Visible in project selector", isOn: $visible)
                     TextField("Badge", text: $badge, prompt: Text("Account name"))
+                    Picker("Default LLM", selection: $defaultAssistant) {
+                        Text("Global default").tag(CodingAssistant?.none)
+                        ForEach(CodingAssistant.allCases, id: \.self) { assistant in
+                            Text(assistant.displayName).tag(CodingAssistant?.some(assistant))
+                        }
+                    }
                     Picker("Card color", selection: $color) {
                         Text("Account default").tag(CardColor?.none)
                         ForEach(CardColor.allCases) { color in
@@ -1769,7 +1787,8 @@ struct ProjectEditSheet: View {
                         visible: visible,
                         githubFilter: githubFilter.isEmpty ? nil : githubFilter,
                         color: color,
-                        badge: badge.trimmingCharacters(in: .whitespaces).isEmpty ? nil : badge.trimmingCharacters(in: .whitespaces)
+                        badge: badge.trimmingCharacters(in: .whitespaces).isEmpty ? nil : badge.trimmingCharacters(in: .whitespaces),
+                        defaultAssistant: defaultAssistant
                     )
                     onSave(project)
                 }

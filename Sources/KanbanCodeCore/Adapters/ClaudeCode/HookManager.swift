@@ -20,7 +20,7 @@ public enum HookManager {
             ]
         case .gemini:
             ["AfterAgent", "Notification", "SessionStart", "SessionEnd", "BeforeAgent"]
-        case .codex:
+        case .agy, .codex:
             []
         }
     }

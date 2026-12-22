@@ -36,6 +36,11 @@ public enum SlashCommandCatalog {
                 ("compress", "Summarize the conversation to free context"),
                 ("clear", "Start a new conversation with an empty context"),
             ]
+        case .agy:
+            pairs = [
+                ("compact", "Summarize the conversation to free context"),
+                ("clear", "Start a new conversation with an empty context"),
+            ]
         }
         return pairs.map { RemoteSlashCommand(name: $0.0, description: $0.1, source: RemoteSlashCommand.Source.agent) }
     }

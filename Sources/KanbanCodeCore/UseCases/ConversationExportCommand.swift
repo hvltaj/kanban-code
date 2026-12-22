@@ -168,6 +168,7 @@ public struct ConversationExportCommand: Sendable, Equatable {
     static func sessionStore(for assistant: CodingAssistant) -> SessionStore {
         switch assistant {
         case .claude: ClaudeCodeSessionStore()
+        case .agy: AgySessionStore()
         case .codex: CodexSessionStore()
         case .gemini: GeminiSessionStore()
         }

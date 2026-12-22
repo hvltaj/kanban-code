@@ -215,6 +215,10 @@ struct AssistantIcon: View {
         switch assistant {
         case .claude:
             SessionIcon()
+        case .agy:
+            Image(systemName: "bolt.horizontal.circle.fill")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
         case .gemini:
             GeminiSparkle()
         case .codex:
@@ -230,6 +234,10 @@ struct AssistantIcon: View {
         case .claude:
             guard let src = SessionIcon.menuImage else { return nil }
             return SessionIcon.resizedForMenu(src, to: size)
+        case .agy:
+            guard let img = NSImage(systemSymbolName: "bolt.horizontal.circle.fill", accessibilityDescription: "Antigravity CLI") else { return nil }
+            img.isTemplate = true
+            return img
         case .gemini:
             return geminiMenuImage(size: size)
         case .codex:

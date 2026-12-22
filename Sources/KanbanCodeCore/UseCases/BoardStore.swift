@@ -4164,6 +4164,8 @@ public final class BoardStore: @unchecked Sendable {
                 } else {
                     scanned = []
                 }
+            case .agy:
+                scanned = []
             case .codex:
                 scanned = try await CodexSessionParser.extractPushedBranches(from: sessionPath)
             }

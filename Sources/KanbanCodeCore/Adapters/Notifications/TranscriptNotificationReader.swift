@@ -35,6 +35,8 @@ public enum TranscriptNotificationReader {
                 return nil
             }
             turns = parsed
+        case .agy:
+            return nil
         }
         return lastAssistantText(from: turns)
     }

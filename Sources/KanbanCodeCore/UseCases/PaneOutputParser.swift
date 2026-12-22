@@ -20,7 +20,7 @@ public enum PaneOutputParser {
     /// Check if the assistant's input prompt is visible (ready for input).
     public static func isReady(_ paneOutput: String, assistant: CodingAssistant) -> Bool {
         switch assistant {
-        case .claude, .gemini:
+        case .claude, .agy, .gemini:
             return paneOutput.contains(assistant.promptCharacter)
         case .codex:
             // Codex also prefixes historical user turns with `› text`; only a
@@ -87,7 +87,7 @@ public enum PaneOutputParser {
         switch assistant {
         case .claude:
             return tail.contains("\u{2026}")
-        case .gemini, .codex:
+        case .agy, .gemini, .codex:
             guard !tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             return !isReady(tail, assistant: assistant)
         }

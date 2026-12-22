@@ -262,6 +262,8 @@ struct ContentView: View {
                     switch assistant {
                     case .claude:
                         assistantRegistry.register(.claude, discovery: ClaudeCodeSessionDiscovery(), detector: ClaudeCodeActivityDetector(), store: ClaudeCodeSessionStore())
+                    case .agy:
+                        assistantRegistry.register(.agy, discovery: AgySessionDiscovery(), detector: AgyActivityDetector(), store: AgySessionStore())
                     case .gemini:
                         assistantRegistry.register(.gemini, discovery: GeminiSessionDiscovery(), detector: GeminiActivityDetector(), store: GeminiSessionStore())
                     case .codex:

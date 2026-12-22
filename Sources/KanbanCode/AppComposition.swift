@@ -34,6 +34,9 @@ final class AppComposition {
         let claudeDiscovery = ClaudeCodeSessionDiscovery()
         let claudeDetector = ClaudeCodeActivityDetector()
         let claudeStore = ClaudeCodeSessionStore()
+        let agyDiscovery = AgySessionDiscovery()
+        let agyDetector = AgyActivityDetector()
+        let agyStore = AgySessionStore()
         let geminiDiscovery = GeminiSessionDiscovery()
         let geminiDetector = GeminiActivityDetector()
         let geminiStore = GeminiSessionStore()
@@ -45,6 +48,9 @@ final class AppComposition {
         let registry = CodingAssistantRegistry()
         if enabledAssistants.contains(.claude) {
             registry.register(.claude, discovery: claudeDiscovery, detector: claudeDetector, store: claudeStore)
+        }
+        if enabledAssistants.contains(.agy) {
+            registry.register(.agy, discovery: agyDiscovery, detector: agyDetector, store: agyStore)
         }
         if enabledAssistants.contains(.gemini) {
             registry.register(.gemini, discovery: geminiDiscovery, detector: geminiDetector, store: geminiStore)

@@ -307,6 +307,10 @@ struct NewTaskDialog: View {
     private func applyProjectDefaults() {
         machineChoice = remoteOptions?.cardMachine.map { BoxdMachineChoice.existing($0) } ?? .newMachine
         guard let path = resolvedProjectPath else { return }
+        if let projectAssistant = selectedProject?.defaultAssistant,
+           enabledAssistants.contains(projectAssistant) {
+            selectedAssistant = projectAssistant
+        }
         if let remoteOptions { machineChoice = remoteOptions.initialMachineChoice(projectPath: path) }
         runRemotely = remoteOptions?.cardMachine != nil
             ? true

@@ -3,12 +3,14 @@ import Foundation
 /// Supported coding assistants that can be managed by Kanban Code.
 public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     case claude
+    case agy
     case gemini
     case codex
 
     public var displayName: String {
         switch self {
         case .claude: "Claude Code"
+        case .agy: "Antigravity CLI"
         case .gemini: "Gemini CLI"
         case .codex: "Codex CLI"
         }
@@ -17,6 +19,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var cliCommand: String {
         switch self {
         case .claude: "claude"
+        case .agy: "agy"
         case .gemini: "gemini"
         case .codex: "codex"
         }
@@ -26,6 +29,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var promptCharacter: String {
         switch self {
         case .claude: "❯"
+        case .agy: ">"
         case .gemini: "Type your message"
         case .codex: "›"
         }
@@ -34,7 +38,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     /// CLI flag to auto-approve all tool calls.
     public var autoApproveFlag: String {
         switch self {
-        case .claude: "--dangerously-skip-permissions"
+        case .claude, .agy: "--dangerously-skip-permissions"
         case .gemini: "--yolo"
         case .codex: "--dangerously-bypass-approvals-and-sandbox"
         }
@@ -43,7 +47,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     /// CLI flag to resume a session.
     public var resumeFlag: String {
         switch self {
-        case .claude, .gemini: "--resume"
+        case .claude, .agy, .gemini: "--resume"
         case .codex: "resume"
         }
     }
@@ -52,7 +56,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var supportsWorktree: Bool {
         switch self {
         case .claude: true
-        case .gemini, .codex: false
+        case .agy, .gemini, .codex: false
         }
     }
 
@@ -60,7 +64,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var supportsImageUpload: Bool {
         switch self {
         case .claude: true
-        case .gemini, .codex: false
+        case .agy, .gemini, .codex: false
         }
     }
 
@@ -68,7 +72,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var supportsHooks: Bool {
         switch self {
         case .claude, .gemini: true
-        case .codex: false
+        case .agy, .codex: false
         }
     }
 
@@ -76,7 +80,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var submitsPromptWithPaste: Bool {
         switch self {
         case .claude: false
-        case .gemini, .codex: true
+        case .agy, .gemini, .codex: true
         }
     }
 
@@ -84,7 +88,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var requiresRemotePathWrapper: Bool {
         switch self {
         case .claude: false
-        case .gemini, .codex: true
+        case .agy, .gemini, .codex: true
         }
     }
 
@@ -92,6 +96,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var sessionFileExtension: String {
         switch self {
         case .claude, .codex: "jsonl"
+        case .agy: "db"
         case .gemini: "json"
         }
     }
@@ -103,7 +108,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     /// forever, so the startup update check is off.
     public var interactiveLaunchFlags: [String] {
         switch self {
-        case .claude, .gemini: []
+        case .claude, .agy, .gemini: []
         case .codex: ["-c", "check_for_update_on_startup=false", "--no-alt-screen"]
         }
     }
@@ -112,6 +117,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var configDirName: String {
         switch self {
         case .claude: ".claude"
+        case .agy: ".gemini/antigravity-cli"
         case .gemini: ".gemini"
         case .codex: ".codex"
         }
@@ -172,6 +178,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var historyPromptSymbol: String {
         switch self {
         case .claude: "❯"
+        case .agy: ">"
         case .gemini: "✦"
         case .codex: "›"
         }
@@ -181,6 +188,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
     public var installCommand: String {
         switch self {
         case .claude: "npm install -g @anthropic-ai/claude-code"
+        case .agy: "agy update"
         case .gemini: "npm install -g @google/gemini-cli"
         case .codex: "npm install -g @openai/codex"
         }
@@ -191,7 +199,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
         switch self {
         case .claude: "ANTHROPIC_BASE_URL"
         case .codex:  "OPENAI_BASE_URL"
-        case .gemini: nil
+        case .agy, .gemini: nil
         }
     }
 
@@ -253,7 +261,7 @@ public enum CodingAssistant: String, Codable, Sendable, CaseIterable {
             flags.append(contentsOf: interactiveLaunchFlags)
             flags.append(sessionId)
             return (prefix + sep + flags).joined(separator: " ")
-        case .claude, .gemini:
+        case .claude, .agy, .gemini:
             var flags: [String] = []
             if skipPermissions { flags.append(autoApproveFlag) }
             flags.append(resumeFlag)

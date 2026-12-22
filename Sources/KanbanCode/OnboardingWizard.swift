@@ -33,6 +33,7 @@ struct OnboardingWizard: View {
             let available: Bool
             switch assistant {
             case .claude: available = status?.claudeAvailable ?? false
+            case .agy: available = status?.agyAvailable ?? false
             case .gemini: available = status?.geminiAvailable ?? false
             case .codex: available = status?.codexAvailable ?? false
             }
@@ -187,6 +188,7 @@ struct OnboardingWizard: View {
                 let available: Bool = {
                     switch assistant {
                     case .claude: status?.claudeAvailable ?? false
+                    case .agy: status?.agyAvailable ?? false
                     case .gemini: status?.geminiAvailable ?? false
                     case .codex: status?.codexAvailable ?? false
                     }
@@ -279,6 +281,7 @@ struct OnboardingWizard: View {
                 guard enabledAssistants.contains(assistant) else { return false }
                 switch assistant {
                 case .claude: return !(status?.claudeAvailable ?? false)
+                case .agy: return !(status?.agyAvailable ?? false)
                 case .gemini: return !(status?.geminiAvailable ?? false)
                 case .codex: return !(status?.codexAvailable ?? false)
                 }
@@ -294,6 +297,7 @@ struct OnboardingWizard: View {
                         let available: Bool = {
                             switch assistant {
                             case .claude: status?.claudeAvailable ?? false
+                            case .agy: status?.agyAvailable ?? false
                             case .gemini: status?.geminiAvailable ?? false
                             case .codex: status?.codexAvailable ?? false
                             }
@@ -604,6 +608,7 @@ struct OnboardingWizard: View {
                         let available: Bool = {
                             switch assistant {
                             case .claude: status?.claudeAvailable ?? false
+                            case .agy: status?.agyAvailable ?? false
                             case .gemini: status?.geminiAvailable ?? false
                             case .codex: status?.codexAvailable ?? false
                             }

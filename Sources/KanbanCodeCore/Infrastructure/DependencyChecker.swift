@@ -5,6 +5,7 @@ public enum DependencyChecker {
 
     public struct Status: Sendable {
         public let claudeAvailable: Bool
+        public let agyAvailable: Bool
         public let geminiAvailable: Bool
         public let codexAvailable: Bool
         public let hooksInstalled: Bool
@@ -21,7 +22,7 @@ public enum DependencyChecker {
         public let assistantHooks: [CodingAssistant: Bool]
 
         public init(
-            claudeAvailable: Bool, geminiAvailable: Bool = false, codexAvailable: Bool = false,
+            claudeAvailable: Bool, agyAvailable: Bool = false, geminiAvailable: Bool = false, codexAvailable: Bool = false,
             hooksInstalled: Bool,
             assistantHooks: [CodingAssistant: Bool] = [:],
             pandocAvailable: Bool,
@@ -31,6 +32,7 @@ public enum DependencyChecker {
             kanbanCliAvailable: Bool = false
         ) {
             self.claudeAvailable = claudeAvailable
+            self.agyAvailable = agyAvailable
             self.geminiAvailable = geminiAvailable
             self.codexAvailable = codexAvailable
             self.hooksInstalled = hooksInstalled
@@ -51,6 +53,7 @@ public enum DependencyChecker {
     /// Check all dependencies concurrently.
     public static func checkAll(settingsStore: SettingsStore) async -> Status {
         async let claude = ShellCommand.isAvailable("claude")
+        async let agy = ShellCommand.isAvailable("agy")
         async let gemini = ShellCommand.isAvailable("gemini")
         async let codex = ShellCommand.isAvailable("codex")
         async let pandoc = ShellCommand.isAvailable("pandoc")
@@ -78,6 +81,7 @@ public enum DependencyChecker {
 
         return await Status(
             claudeAvailable: claude,
+            agyAvailable: agy,
             geminiAvailable: gemini,
             codexAvailable: codex,
             hooksInstalled: hooks[.claude] ?? false,

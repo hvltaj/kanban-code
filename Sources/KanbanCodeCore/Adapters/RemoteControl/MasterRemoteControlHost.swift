@@ -150,6 +150,8 @@ public final class MasterRemoteControlHost: RemoteControlHost, @unchecked Sendab
             case .claude:
                 let r = try await TranscriptReader.readTail(from: path, maxTurns: maxTurns)
                 return (r.turns, r.hasMore)
+            case .agy:
+                return ([], false)
             case .codex:
                 let r = try await CodexSessionParser.readTail(from: path, maxTurns: maxTurns)
                 return (r.turns, r.hasMore)

@@ -380,8 +380,18 @@ struct CodingAssistantTests {
     func caseIterable() {
         let all = CodingAssistant.allCases
         #expect(all.contains(.claude))
+        #expect(all.contains(.agy))
         #expect(all.contains(.gemini))
         #expect(all.contains(.codex))
-        #expect(all.count == 3)
+        #expect(all.count == 4)
+    }
+
+    @Test("agy CLI basics")
+    func agyBasics() {
+        #expect(CodingAssistant.agy.displayName == "Antigravity CLI")
+        #expect(CodingAssistant.agy.cliCommand == "agy")
+        #expect(CodingAssistant.agy.autoApproveFlag == "--dangerously-skip-permissions")
+        #expect(CodingAssistant.agy.resumeFlag == "--resume")
+        #expect(CodingAssistant.agy.configDirName == ".gemini/antigravity-cli")
     }
 }

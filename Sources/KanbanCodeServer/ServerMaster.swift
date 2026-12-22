@@ -36,6 +36,9 @@ final class ServerMaster {
         if enabled.contains(.claude) {
             registry.register(.claude, discovery: ClaudeCodeSessionDiscovery(), detector: claudeDetector, store: ClaudeCodeSessionStore())
         }
+        if enabled.contains(.agy) {
+            registry.register(.agy, discovery: AgySessionDiscovery(), detector: AgyActivityDetector(), store: AgySessionStore())
+        }
         if enabled.contains(.gemini) {
             registry.register(.gemini, discovery: GeminiSessionDiscovery(), detector: GeminiActivityDetector(), store: GeminiSessionStore())
         }

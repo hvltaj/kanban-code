@@ -479,6 +479,8 @@ extension MasterEngine {
         switch assistant {
         case .claude:
             return (directory as NSString).appendingPathComponent("\(sessionId).jsonl")
+        case .agy:
+            return (directory as NSString).appendingPathComponent("\(sessionId).db")
         case .gemini:
             return (directory as NSString).appendingPathComponent("session-forked-\(sessionId).json")
         case .codex:
